@@ -98,7 +98,6 @@
 <div class="garland"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 </header>
 <main>
-  <section style="text-align:center;padding:12px 16px">🎁 目前是<strong>展示模式</strong>：資料存在你自己的瀏覽器裡。把 Google Apps Script 的網址填入程式的 API_URL 後，就會改用 Google 試算表當資料庫、大家同步。</section>
 
   <section>
     <h2>1. 新增選手</h2>
@@ -212,7 +211,7 @@
 // 展示版後端：資料存在瀏覽器 localStorage，不連 Google 試算表
 (function () {
   var KEY = 'christmas-scoring-demo-v1';
-  var API_URL = ''; // ← 部署 Apps Script 後，把網頁應用程式網址貼在這裡（引號中間）
+  var API_URL = 'https://script.google.com/macros/s/AKfycbzqy8SOT-Lt4aq5E470io1xhMl8RevK5K7-OefWGfg1D8IP0Q1g0XkvASUGIRssM_0B/exec';
   function seed() {
     var now = Date.now();
     return {
@@ -325,13 +324,11 @@
           return;
         }
         // 正式模式：呼叫 Google Apps Script API，資料存 Google 試算表
-        var request = name === 'getData'
-          ? fetch(API_URL + '?action=getData')
-          : fetch(API_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({ action: name, args: args })
-            });
+        var request = fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: name, args: args })
+        });
         request
           .then(function (res) { return res.json(); })
           .then(function (json) {
