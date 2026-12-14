@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    margin: 0; color: #fff8e7; min-height: 100vh;
+    background:
+      radial-gradient(2px 2px at 12% 18%, rgba(255,255,255,.9) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 78% 10%, rgba(255,231,160,.95) 50%, transparent 51%),
+      radial-gradient(2px 2px at 88% 32%, rgba(255,255,255,.8) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 32% 8%, rgba(255,255,255,.85) 50%, transparent 51%),
+      radial-gradient(2px 2px at 55% 22%, rgba(255,231,160,.8) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 5% 45%, rgba(255,255,255,.7) 50%, transparent 51%),
+      radial-gradient(900px 500px at 50% -10%, rgba(46,160,110,.45), transparent 60%),
+      radial-gradient(700px 420px at 100% 0%, rgba(192,57,43,.35), transparent 60%),
+      linear-gradient(180deg, #06182e 0%, #0a2a33 45%, #0d3527 100%);
+    background-attachment: fixed;
+  }
+  #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+  header, main { position: relative; z-index: 2; }
+  header { padding: 26px 16px 6px; text-align: center; }
+  header h1 {
+    margin: 6px 0 4px; font-size: 34px; letter-spacing: 2px;
+    background: linear-gradient(180deg, #fff6d8, #f6c453 55%, #d99413);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 0 24px rgba(246,196,83,.25);
+  }
+  header .subtitle { color: #cfe8d8; font-size: 14px; letter-spacing: 4px; }
+  .garland { display: flex; justify-content: center; gap: 18px; padding: 4px 0 2px; }
+  .garland span { width: 10px; height: 10px; border-radius: 50%; animation: twinkle 1.6s ease-in-out infinite alternate; }
+  .garland span:nth-child(4n+1) { background: #ff5a4e; box-shadow: 0 0 12px 3px rgba(255,90,78,.75); }
+  .garland span:nth-child(4n+2) { background: #ffd166; box-shadow: 0 0 12px 3px rgba(255,209,102,.75); animation-delay: .4s; }
+  .garland span:nth-child(4n+3) { background: #4ade80; box-shadow: 0 0 12px 3px rgba(74,222,128,.7); animation-delay: .8s; }
+  .garland span:nth-child(4n)   { background: #7dd3fc; box-shadow: 0 0 12px 3px rgba(125,211,252,.7); animation-delay: 1.2s; }
+  @keyframes twinkle { from { opacity: .35; transform: scale(.8); } to { opacity: 1; transform: scale(1.15); } }
+  main { max-width: 900px; margin: 0 auto; padding: 14px 14px 34px; }
+  section {
+    background: rgba(8, 34, 44, .72); border: 1px solid rgba(246,196,83,.45);
+    border-radius: 18px; padding: 18px; margin-bottom: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  h2 { margin: 0 0 12px; font-size: 18px; color: #ffd98a; letter-spacing: 1px; }
+  h2::before { content: "❄ "; color: #bfe9ff; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+  label { display: block; font-size: 13px; color: #ffe9b8; margin-bottom: 4px; }
+  input, select {
+    padding: 10px; border: 1px solid rgba(246,196,83,.55); border-radius: 10px;
+    font-size: 16px; width: 100%; background: rgba(255,253,245,.96); color: #263238;
+  }
+  input:focus, select:focus { outline: 2px solid rgba(255,209,102,.8); outline-offset: 1px; }
+  .field { flex: 1 1 130px; }
+  .field.small { flex: 0 1 90px; }
+  button {
+    padding: 10px 18px; border: 1px solid rgba(255,217,138,.8); border-radius: 999px;
+    background: linear-gradient(180deg, #d63a2f, #a51f1f); color: #fff8e7;
+    font-size: 16px; font-weight: 600; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(192,57,43,.5);
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .55; }
+  button.danger {
+    background: rgba(255,255,255,.06); color: #ffb3ab; border: 1px solid rgba(255,179,171,.55);
+    padding: 5px 12px; font-size: 13px; box-shadow: none;
+  }
+  .msg { margin-top: 10px; font-size: 14px; min-height: 18px; }
+  .msg.ok { color: #8ff0b3; }
+  .msg.err { color: #ffb3ab; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid rgba(246,196,83,.22); text-align: center; white-space: nowrap; }
+  th { background: rgba(18, 77, 52, .85); color: #ffd98a; }
+  tbody tr:nth-child(1) td { background: rgba(246,196,83,.14); }
+  td.name, th.name { text-align: left; }
+  td.points { font-weight: bold; font-size: 17px; color: #ffd166; text-shadow: 0 0 10px rgba(255,209,102,.55); }
+  .tablewrap { overflow-x: auto; }
+  .match { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(246,196,83,.22); font-size: 15px; }
+  .match .meta { font-size: 12px; color: #b9d6c6; margin-top: 2px; }
+  .winner { font-weight: bold; color: #8ff0b3; text-shadow: 0 0 8px rgba(74,222,128,.5); }
+  .empty { color: #b9d6c6; text-align: center; padding: 16px 0; }
+  .modeTabs { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+  .modeTabs button { background: rgba(255,255,255,.08); color: #ffe9b8; font-size: 14px; padding: 8px 16px; box-shadow: none; }
+  .modeTabs button.active { background: linear-gradient(180deg, #2e9e62, #17663e); color: #fff; box-shadow: 0 4px 14px rgba(46,158,98,.5); }
+  .gameRow { display: flex; gap: 8px; align-items: end; margin-top: 8px; }
+  .gameRow .glabel { width: 52px; font-size: 14px; color: #ffe9b8; padding-bottom: 12px; }
+  .colon { font-weight: bold; padding-bottom: 12px; color: #ffd98a; }
+  .hint { font-size: 13px; color: #b9d6c6; margin-top: 8px; }
+  footer { text-align: center; color: #9fc6ae; font-size: 13px; letter-spacing: 2px; padding: 4px 0 10px; }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<header><div class="garland"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<h1>🎄 比賽計分 ✨</h1><div class="subtitle">聖 誕 魔 法 盃 ・ 三 戰 兩 勝</div>
+<div class="garland"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+</header>
+<main>
+  <section style="text-align:center;padding:12px 16px">🎁 目前是<strong>展示模式</strong>：資料存在你自己的瀏覽器裡。把 Google Apps Script 的網址填入程式的 API_URL 後，就會改用 Google 試算表當資料庫、大家同步。</section>
+
+  <section>
+    <h2>1. 新增選手</h2>
+    <div class="row">
+      <div class="field small"><label>選手號碼</label><input id="newNumber" inputmode="numeric" placeholder="例如 01"></div>
+      <div class="field"><label>姓名</label><input id="newName" placeholder="例如 王小明"></div>
+      <button id="addPlayerBtn" onclick="addPlayer()">新增</button>
+    </div>
+    <div class="msg" id="playerMsg"></div>
+  </section>
+
+  <section>
+    <h2>2. 記錄比賽結果</h2>
+    <div class="row">
+      <div class="field"><label>選手 A</label><select id="playerA"></select></div>
+      <div class="field"><label>選手 B</label><select id="playerB"></select></div>
+    </div>
+
+    <div class="modeTabs">
+      <button id="tabGames" class="active" onclick="setMode('games')">逐局填比分</button>
+      <button id="tabSets" onclick="setMode('sets')">只填局數（2:0 / 2:1）</button>
+    </div>
+
+    <div id="gamesBox">
+      <div class="gameRow">
+        <div class="glabel">第 1 局</div>
+        <div class="field small"><label>A 得分</label><input id="g1a" type="number" min="0" step="1" inputmode="numeric"></div>
+        <div class="colon">:</div>
+        <div class="field small"><label>B 得分</label><input id="g1b" type="number" min="0" step="1" inputmode="numeric"></div>
+      </div>
+      <div class="gameRow">
+        <div class="glabel">第 2 局</div>
+        <div class="field small"><label>A 得分</label><input id="g2a" type="number" min="0" step="1" inputmode="numeric"></div>
+        <div class="colon">:</div>
+        <div class="field small"><label>B 得分</label><input id="g2b" type="number" min="0" step="1" inputmode="numeric"></div>
+      </div>
+      <div class="gameRow">
+        <div class="glabel">第 3 局</div>
+        <div class="field small"><label>A 得分</label><input id="g3a" type="number" min="0" step="1" inputmode="numeric"></div>
+        <div class="colon">:</div>
+        <div class="field small"><label>B 得分</label><input id="g3b" type="number" min="0" step="1" inputmode="numeric"></div>
+      </div>
+      <div class="hint">前兩局 2:0 就不用填第 3 局；打到 1:1 才填第 3 局。</div>
+    </div>
+
+    <div id="setsBox" style="display:none">
+      <div class="row">
+        <div class="field small"><label>A 勝局</label>
+          <select id="setsA"><option>2</option><option>1</option><option>0</option></select></div>
+        <div class="colon">:</div>
+        <div class="field small"><label>B 勝局</label>
+          <select id="setsB"><option>0</option><option>1</option><option>2</option></select></div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px">
+      <div class="field"><label>備註（選填）</label><input id="note" placeholder="例如 第一輪"></div>
+      <button id="addMatchBtn" onclick="addMatch()">送出結果</button>
+    </div>
+    <div class="msg" id="matchMsg"></div>
+  </section>
+
+  <section>
+    <h2>3. 積分排名</h2>
+    <div class="row">
+      <div class="field"><label>搜尋號碼或姓名</label><input id="search" placeholder="輸入關鍵字篩選…" oninput="render()"></div>
+      <div class="field"><label>排序</label>
+        <select id="sortBy" onchange="render()">
+          <option value="points">積分排名</option>
+          <option value="wins">勝場多→少</option>
+          <option value="winRate">勝率 高→低</option>
+          <option value="played">出賽多→少</option>
+          <option value="number">選手號碼</option>
+        </select>
+      </div>
+    </div>
+    <div class="tablewrap" style="margin-top:10px">
+      <table>
+        <thead><tr>
+          <th>名次</th><th>號碼</th><th class="name">姓名</th><th>積分</th><th>出賽</th><th>勝</th><th>敗</th><th>勝率</th><th>勝局</th><th>敗局</th><th>局差</th><th>得分</th><th>失分</th><th>淨分</th><th></th>
+        </tr></thead>
+        <tbody id="statsBody"></tbody>
+      </table>
+    </div>
+    <div class="hint">同分時依序比：勝場 → 局差 → 淨分。</div>
+
+    <h2 style="margin-top:18px">積分規則</h2>
+    <div class="row">
+      <div class="field small"><label>2:0 勝得</label><input id="setWin20" type="number" min="0" step="1"></div>
+      <div class="field small"><label>2:0 敗得</label><input id="setLoss20" type="number" min="0" step="1"></div>
+      <div class="field small"><label>2:1 勝得</label><input id="setWin21" type="number" min="0" step="1"></div>
+      <div class="field small"><label>2:1 敗得</label><input id="setLoss21" type="number" min="0" step="1"></div>
+      <button id="saveSettingsBtn" onclick="saveSettings()">儲存規則</button>
+    </div>
+    <div class="msg" id="settingsMsg"></div>
+  </section>
+
+  <section>
+    <h2>4. 比賽紀錄</h2>
+    <div class="row">
+      <div class="field"><label>只看某位選手</label><select id="filterPlayer" onchange="render()"></select></div>
+    </div>
+    <div id="matchList" style="margin-top:6px"></div>
+  </section>
+
+<footer>🎁 MERRY CHRISTMAS ・ 願每場比賽都有魔法 🎁</footer>
+</main>
+
+
+<script>
+// 展示版後端：資料存在瀏覽器 localStorage，不連 Google 試算表
+(function () {
+  var KEY = 'christmas-scoring-demo-v1';
+  var API_URL = ''; // ← 部署 Apps Script 後，把網頁應用程式網址貼在這裡（引號中間）
+  function seed() {
+    var now = Date.now();
+    return {
+      players: [
+        { number: '01', name: '小麋鹿' }, { number: '02', name: '雪人' },
+        { number: '03', name: '聖誕老人' }, { number: '04', name: '薑餅人' }
+      ],
+      matches: [
+        { id: 'demo3', time: new Date(now - 3600e3).toISOString(), aNumber: '03', aName: '聖誕老人', bNumber: '04', bName: '薑餅人', aScore: 61, bScore: 54, winnerNumber: '03', winnerName: '聖誕老人', note: '示範', aSets: 2, bSets: 1, gamesText: '21:18, 19:21, 21:15' },
+        { id: 'demo2', time: new Date(now - 7200e3).toISOString(), aNumber: '02', aName: '雪人', bNumber: '04', bName: '薑餅人', aScore: 42, bScore: 30, winnerNumber: '02', winnerName: '雪人', note: '示範', aSets: 2, bSets: 0, gamesText: '21:14, 21:16' },
+        { id: 'demo1', time: new Date(now - 10800e3).toISOString(), aNumber: '01', aName: '小麋鹿', bNumber: '02', bName: '雪人', aScore: 58, bScore: 55, winnerNumber: '01', winnerName: '小麋鹿', note: '示範', aSets: 2, bSets: 1, gamesText: '18:21, 21:16, 19:18' }
+      ],
+      settings: { win20: 3, loss20: 0, win21: 2, loss21: 1 }
+    };
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    var data = seed();
+    save(data);
+    return data;
+  }
+  function save(data) { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+  function parseResult(result) {
+    if (result.mode === 'sets') {
+      var a = Number(result.aSets), b = Number(result.bSets);
+      var valid = (a === 2 && (b === 0 || b === 1)) || (b === 2 && (a === 0 || a === 1));
+      if (!valid) throw new Error('三戰兩勝的局數只能是 2:0、2:1、1:2 或 0:2');
+      return { aSets: a, bSets: b, aScore: 0, bScore: 0, gamesText: '' };
+    }
+    var games = result.games || [];
+    if (games.length < 2 || games.length > 3) throw new Error('請填第 1、2 局比分；打到 1:1 才需要第 3 局');
+    var aSets = 0, bSets = 0, aScore = 0, bScore = 0, texts = [];
+    for (var i = 0; i < games.length; i++) {
+      var ga = Math.round(Number(games[i][0])), gb = Math.round(Number(games[i][1]));
+      if (!(ga >= 0) || !(gb >= 0)) throw new Error('比分請輸入 0 或正整數');
+      if (ga === gb) throw new Error('第 ' + (i + 1) + ' 局不能平手，請確認比分');
+      if (ga > gb) aSets++; else bSets++;
+      aScore += ga; bScore += gb; texts.push(ga + ':' + gb);
+      if (i === 1 && aSets !== bSets && games.length === 3) throw new Error('前兩局已分出勝負（2:0），不需要第 3 局');
+    }
+    if (aSets === 1 && bSets === 1) throw new Error('目前 1:1，請填第 3 局比分');
+    return { aSets: aSets, bSets: bSets, aScore: aScore, bScore: bScore, gamesText: texts.join(', ') };
+  }
+
+  var api = {
+    getData: function () { return load(); },
+    addPlayer: function (number, name) {
+      var data = load();
+      if (data.players.some(function (p) { return p.number === number; })) throw new Error('號碼 ' + number + ' 已經存在');
+      data.players.push({ number: number, name: name });
+      data.players.sort(function (x, y) { return x.number.localeCompare(y.number, 'zh-Hant', { numeric: true }); });
+      save(data); return data;
+    },
+    deletePlayer: function (number) {
+      var data = load();
+      if (data.matches.some(function (m) { return m.aNumber === number || m.bNumber === number; }))
+        throw new Error('這位選手已有比賽紀錄，不能刪除。若要更正，請先刪除他的比賽紀錄。');
+      data.players = data.players.filter(function (p) { return p.number !== number; });
+      save(data); return data;
+    },
+    addMatch: function (aNumber, bNumber, result, note) {
+      var data = load();
+      var byNumber = {};
+      data.players.forEach(function (p) { byNumber[p.number] = p; });
+      if (!byNumber[aNumber] || !byNumber[bNumber]) throw new Error('找不到選手');
+      var parsed = parseResult(result);
+      var aWon = parsed.aSets > parsed.bSets;
+      data.matches.unshift({
+        id: 'm' + Date.now().toString(36), time: new Date().toISOString(),
+        aNumber: aNumber, aName: byNumber[aNumber].name,
+        bNumber: bNumber, bName: byNumber[bNumber].name,
+        aScore: parsed.aScore, bScore: parsed.bScore,
+        winnerNumber: aWon ? aNumber : bNumber,
+        winnerName: aWon ? byNumber[aNumber].name : byNumber[bNumber].name,
+        note: note || '', aSets: parsed.aSets, bSets: parsed.bSets, gamesText: parsed.gamesText
+      });
+      save(data); return data;
+    },
+    deleteMatch: function (id) {
+      var data = load();
+      data.matches = data.matches.filter(function (m) { return m.id !== id; });
+      save(data); return data;
+    },
+    saveSettings: function (s) {
+      var data = load();
+      data.settings = { win20: Number(s.win20), loss20: Number(s.loss20), win21: Number(s.win21), loss21: Number(s.loss21) };
+      save(data); return data;
+    }
+  };
+
+  function makeRunner() {
+    var success = null, failure = null;
+    var runner = {
+      withSuccessHandler: function (fn) { success = fn; return runner; },
+      withFailureHandler: function (fn) { failure = fn; return runner; }
+    };
+    Object.keys(api).forEach(function (name) {
+      runner[name] = function () {
+        var args = Array.prototype.slice.call(arguments);
+        if (!API_URL) {
+          setTimeout(function () {
+            try { if (success) success(clone(api[name].apply(null, args))); }
+            catch (e) { if (failure) failure(e); }
+          }, 60);
+          return;
+        }
+        // 正式模式：呼叫 Google Apps Script API，資料存 Google 試算表
+        var request = name === 'getData'
+          ? fetch(API_URL + '?action=getData')
+          : fetch(API_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: name, args: args })
+            });
+        request
+          .then(function (res) { return res.json(); })
+          .then(function (json) {
+            if (!json.ok) throw new Error(json.error || '伺服器錯誤');
+            if (success) success(json.data);
+          })
+          .catch(function (e) { if (failure) failure(e); });
+      };
+    });
+    return runner;
+  }
+  window.google = { script: { get run() { return makeRunner(); } } };
+})();
+</script>
+
+<script>
+
+// 飄雪特效
+(function () {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var canvas = document.getElementById('snow');
+  var ctx = canvas.getContext('2d');
+  var flakes = [];
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  for (var i = 0; i < 130; i++) {
+    flakes.push({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      r: Math.random() * 2.6 + 0.8,
+      speed: Math.random() * 1.1 + 0.35,
+      drift: Math.random() * 1.2 - 0.6,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+  function tick(t) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    flakes.forEach(function (f) {
+      f.y += f.speed;
+      f.x += f.drift + Math.sin(t / 900 + f.phase) * 0.35;
+      if (f.y > canvas.height + 6) { f.y = -6; f.x = Math.random() * canvas.width; }
+      if (f.x > canvas.width + 6) f.x = -6;
+      if (f.x < -6) f.x = canvas.width + 6;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+
+var state = { players: [], matches: [], settings: { win20: 3, loss20: 0, win21: 2, loss21: 1 } };
+var mode = 'games';
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function setMsg(id, text, ok) {
+  var el = document.getElementById(id);
+  el.textContent = text || '';
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('tabGames').className = m === 'games' ? 'active' : '';
+  document.getElementById('tabSets').className = m === 'sets' ? 'active' : '';
+  document.getElementById('gamesBox').style.display = m === 'games' ? '' : 'none';
+  document.getElementById('setsBox').style.display = m === 'sets' ? '' : 'none';
+}
+
+function callServer(fnName, args, msgId, okText, btnId) {
+  var btn = btnId ? document.getElementById(btnId) : null;
+  if (btn) btn.disabled = true;
+  var runner = google.script.run
+    .withSuccessHandler(function (data) {
+      if (btn) btn.disabled = false;
+      state = data;
+      render();
+      if (msgId) setMsg(msgId, okText, true);
+    })
+    .withFailureHandler(function (err) {
+      if (btn) btn.disabled = false;
+      if (msgId) setMsg(msgId, err.message || String(err), false);
+      else alert(err.message || String(err));
+    });
+  runner[fnName].apply(runner, args);
+}
+
+function addPlayer() {
+  var number = document.getElementById('newNumber').value.trim();
+  var name = document.getElementById('newName').value.trim();
+  if (!number || !name) { setMsg('playerMsg', '號碼和姓名都要填', false); return; }
+  document.getElementById('newNumber').value = '';
+  document.getElementById('newName').value = '';
+  callServer('addPlayer', [number, name], 'playerMsg', '已新增 ' + number + ' ' + name, 'addPlayerBtn');
+}
+
+function val(id) { return document.getElementById(id).value.trim(); }
+
+function addMatch() {
+  var a = document.getElementById('playerA').value;
+  var b = document.getElementById('playerB').value;
+  var note = val('note');
+  if (!a || !b) { setMsg('matchMsg', '請先新增並選擇兩位選手', false); return; }
+  if (a === b) { setMsg('matchMsg', '兩位選手不能是同一人', false); return; }
+
+  var result;
+  if (mode === 'sets') {
+    result = { mode: 'sets', aSets: Number(val('setsA')), bSets: Number(val('setsB')) };
+  } else {
+    var pairs = [['g1a', 'g1b'], ['g2a', 'g2b'], ['g3a', 'g3b']];
+    var games = [];
+    for (var i = 0; i < pairs.length; i++) {
+      var ga = val(pairs[i][0]), gb = val(pairs[i][1]);
+      if (ga === '' && gb === '') {
+        if (i < 2) { setMsg('matchMsg', '請填第 ' + (i + 1) + ' 局比分', false); return; }
+        break;
+      }
+      if (ga === '' || gb === '') { setMsg('matchMsg', '第 ' + (i + 1) + ' 局比分要兩邊都填', false); return; }
+      games.push([Number(ga), Number(gb)]);
+    }
+    result = { mode: 'games', games: games };
+  }
+
+  ['g1a','g1b','g2a','g2b','g3a','g3b','note'].forEach(function (id) { document.getElementById(id).value = ''; });
+  callServer('addMatch', [a, b, result, note], 'matchMsg', '已記錄這一場', 'addMatchBtn');
+}
+
+function saveSettings() {
+  var s = {
+    win20: Number(val('setWin20')), loss20: Number(val('setLoss20')),
+    win21: Number(val('setWin21')), loss21: Number(val('setLoss21'))
+  };
+  callServer('saveSettings', [s], 'settingsMsg', '積分規則已更新，排名已重算', 'saveSettingsBtn');
+}
+
+function deleteMatch(id) {
+  if (!confirm('確定要刪除這一場比賽紀錄嗎？')) return;
+  callServer('deleteMatch', [id], null, '', null);
+}
+
+function deletePlayer(number) {
+  var p = state.players.filter(function (x) { return x.number === number; })[0];
+  if (!confirm('確定要刪除選手 ' + number + (p ? ' ' + p.name : '') + ' 嗎？')) return;
+  callServer('deletePlayer', [number], 'playerMsg', '已刪除 ' + number, null);
+}
+
+function pointsFor(setsWon, setsLost) {
+  var s = state.settings;
+  if (setsWon === 2 && setsLost === 0) return s.win20;
+  if (setsWon === 2 && setsLost === 1) return s.win21;
+  if (setsWon === 0 && setsLost === 2) return s.loss20;
+  if (setsWon === 1 && setsLost === 2) return s.loss21;
+  return 0;
+}
+
+function computeStats() {
+  var map = {};
+  state.players.forEach(function (p) {
+    map[p.number] = { number: p.number, name: p.name, points: 0, played: 0, wins: 0, losses: 0,
+      setsWon: 0, setsLost: 0, scored: 0, conceded: 0 };
+  });
+  state.matches.forEach(function (m) {
+    var A = map[m.aNumber], B = map[m.bNumber];
+    if (!A || !B) return;
+    A.played++; B.played++;
+    A.setsWon += m.aSets; A.setsLost += m.bSets;
+    B.setsWon += m.bSets; B.setsLost += m.aSets;
+    A.scored += m.aScore; A.conceded += m.bScore;
+    B.scored += m.bScore; B.conceded += m.aScore;
+    A.points += pointsFor(m.aSets, m.bSets);
+    B.points += pointsFor(m.bSets, m.aSets);
+    if (m.aSets > m.bSets) { A.wins++; B.losses++; }
+    else if (m.bSets > m.aSets) { B.wins++; A.losses++; }
+  });
+  return Object.keys(map).map(function (k) { return map[k]; });
+}
+
+function rankCompare(x, y) {
+  return y.points - x.points
+    || y.wins - x.wins
+    || (y.setsWon - y.setsLost) - (x.setsWon - x.setsLost)
+    || (y.scored - y.conceded) - (x.scored - x.conceded)
+    || x.number.localeCompare(y.number, 'zh-Hant', { numeric: true });
+}
+
+function playerOptions(selected, includeAll) {
+  var html = includeAll ? '<option value="">全部選手</option>' : '';
+  state.players.forEach(function (p) {
+    html += '<option value="' + esc(p.number) + '"' + (p.number === selected ? ' selected' : '') + '>'
+      + esc(p.number) + ' ' + esc(p.name) + '</option>';
+  });
+  return html;
+}
+
+function render() {
+  var aSel = document.getElementById('playerA');
+  var bSel = document.getElementById('playerB');
+  var fSel = document.getElementById('filterPlayer');
+  var aVal = aSel.value, bVal = bSel.value, fVal = fSel.value;
+  aSel.innerHTML = playerOptions(aVal, false);
+  bSel.innerHTML = playerOptions(bVal, false);
+  fSel.innerHTML = playerOptions(fVal, true);
+  if (!bVal && state.players.length > 1) bSel.selectedIndex = 1;
+
+  // 積分規則欄位（使用者正在編輯時不覆蓋）
+  var s = state.settings;
+  [['setWin20', s.win20], ['setLoss20', s.loss20], ['setWin21', s.win21], ['setLoss21', s.loss21]]
+    .forEach(function (pair) {
+      var el = document.getElementById(pair[0]);
+      if (document.activeElement !== el) el.value = pair[1];
+    });
+
+  // 先算整體名次，再套用搜尋篩選
+  var ranked = computeStats().sort(rankCompare);
+  ranked.forEach(function (st, i) { st.rank = i + 1; });
+
+  var keyword = document.getElementById('search').value.trim().toLowerCase();
+  var sortBy = document.getElementById('sortBy').value;
+  var stats = ranked.filter(function (st) {
+    return !keyword || st.number.toLowerCase().indexOf(keyword) >= 0 || st.name.toLowerCase().indexOf(keyword) >= 0;
+  });
+  if (sortBy !== 'points') {
+    stats.sort(function (x, y) {
+      if (sortBy === 'number') return x.number.localeCompare(y.number, 'zh-Hant', { numeric: true });
+      if (sortBy === 'played') return y.played - x.played || rankCompare(x, y);
+      if (sortBy === 'winRate') {
+        var xr = x.played ? x.wins / x.played : 0, yr = y.played ? y.wins / y.played : 0;
+        return yr - xr || rankCompare(x, y);
+      }
+      return y.wins - x.wins || rankCompare(x, y);
+    });
+  }
+
+  var tbody = document.getElementById('statsBody');
+  if (!stats.length) {
+    tbody.innerHTML = '<tr><td colspan="15" class="empty">還沒有選手，先在上面新增吧</td></tr>';
+  } else {
+    tbody.innerHTML = stats.map(function (st) {
+      var rate = st.played ? Math.round(st.wins / st.played * 100) + '%' : '—';
+      var setDiff = st.setsWon - st.setsLost;
+      var net = st.scored - st.conceded;
+      return '<tr><td>' + st.rank + '</td><td>' + esc(st.number) + '</td><td class="name">' + esc(st.name) + '</td>'
+        + '<td class="points">' + st.points + '</td>'
+        + '<td>' + st.played + '</td><td>' + st.wins + '</td><td>' + st.losses + '</td><td>' + rate + '</td>'
+        + '<td>' + st.setsWon + '</td><td>' + st.setsLost + '</td>'
+        + '<td>' + (setDiff > 0 ? '+' + setDiff : setDiff) + '</td>'
+        + '<td>' + st.scored + '</td><td>' + st.conceded + '</td>'
+        + '<td>' + (net > 0 ? '+' + net : net) + '</td>'
+        + '<td><button class="danger" onclick="deletePlayer(\'' + esc(st.number) + '\')">刪除</button></td></tr>';
+    }).join('');
+  }
+
+  // 比賽紀錄
+  var filter = fSel.value;
+  var matches = state.matches.filter(function (m) {
+    return !filter || m.aNumber === filter || m.bNumber === filter;
+  });
+  var list = document.getElementById('matchList');
+  if (!matches.length) {
+    list.innerHTML = '<div class="empty">還沒有比賽紀錄</div>';
+  } else {
+    list.innerHTML = matches.map(function (m) {
+      var aWin = m.aSets > m.bSets, bWin = m.bSets > m.aSets;
+      var time = '';
+      try { time = new Date(m.time).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+      var detail = m.gamesText ? '（' + m.gamesText + '）' : '';
+      var pts = '積分 ' + pointsFor(m.aSets, m.bSets) + ' : ' + pointsFor(m.bSets, m.aSets);
+      return '<div class="match"><div>'
+        + '<span class="' + (aWin ? 'winner' : '') + '">' + esc(m.aNumber) + ' ' + esc(m.aName) + '</span>'
+        + ' <b>' + m.aSets + ' : ' + m.bSets + '</b> '
+        + '<span class="' + (bWin ? 'winner' : '') + '">' + esc(m.bNumber) + ' ' + esc(m.bName) + '</span>'
+        + esc(detail)
+        + '<div class="meta">' + esc(time) + '・' + pts + (m.note ? '・' + esc(m.note) : '') + '</div>'
+        + '</div><button class="danger" onclick="deleteMatch(\'' + esc(m.id) + '\')">刪除</button></div>';
+    }).join('');
+  }
+}
+
+google.script.run
+  .withSuccessHandler(function (data) { state = data; render(); })
+  .withFailureHandler(function (err) { alert('載入失敗：' + (err.message || err)); })
+  .getData();
+</script>
+</body>
+</html>
