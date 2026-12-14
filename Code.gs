@@ -1,0 +1,318 @@
+/**
+ * 比賽計分程式（Google Apps Script）— 三戰兩勝＋積分排名版
+ * 使用方式：綁定在一個 Google 試算表上，部署為網頁應用程式，作為 GitHub Pages 前端的 API。
+ * 資料會存在同一個試算表的「選手」與「比賽紀錄」兩個工作表中。
+ *
+ * 積分預設（可在網頁上修改，改完所有排名即時重算）：
+ *   2:0 獲勝得 3 分，落敗 0 分
+ *   2:1 獲勝得 2 分，落敗 1 分
+ */
+
+var SPREADSHEET_ID = '1BpIqR6n4KMyBa-J2j_DKtisYhVL3AddTvJttgp0YwOw'; // 比賽計分資料庫試算表
+var PLAYER_SHEET = '選手';
+var MATCH_SHEET = '比賽紀錄';
+var PLAYER_HEADERS = ['選手號碼', '姓名', '建立時間'];
+var MATCH_HEADERS = ['比賽編號', '時間', '選手A號碼', '選手A姓名', '選手B號碼', '選手B姓名',
+  'A總得分', 'B總得分', '勝者號碼', '勝者姓名', '備註', 'A勝局', 'B勝局', '各局比分'];
+var DEFAULT_SETTINGS = { win20: 3, loss20: 0, win21: 2, loss21: 1 };
+
+/**
+ * API 入口：GitHub Pages 前端透過這裡讀寫 Google 試算表。
+ * 部署為網頁應用程式時：執行身分「我」、存取權「任何人」。
+ */
+function doGet(e) {
+  ensureSheets_();
+  if (e && e.parameter && e.parameter.action === 'getData') {
+    return json_({ ok: true, data: getData() });
+  }
+  return ContentService.createTextOutput('比賽計分 API 運作中。前端請開 GitHub Pages 網址。');
+}
+
+function doPost(e) {
+  try {
+    var req = JSON.parse(e.postData.contents);
+    var args = req.args || [];
+    var handlers = {
+      getData: function () { return getData(); },
+      addPlayer: function () { return addPlayer(args[0], args[1]); },
+      deletePlayer: function () { return deletePlayer(args[0]); },
+      addMatch: function () { return addMatch(args[0], args[1], args[2], args[3]); },
+      deleteMatch: function () { return deleteMatch(args[0]); },
+      saveSettings: function () { return saveSettings(args[0]); }
+    };
+    if (!handlers[req.action]) throw new Error('未知操作：' + req.action);
+    return json_({ ok: true, data: handlers[req.action]() });
+  } catch (err) {
+    return json_({ ok: false, error: err.message || String(err) });
+  }
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+/** 在試算表開啟時加一個選單（選用） */
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('比賽計分')
+    .addItem('初始化工作表', '初始化')
+    .addToUi();
+}
+
+/** 手動執行一次即可建立工作表（不執行也沒關係，開啟網頁時會自動建立） */
+function 初始化() {
+  getSpreadsheet_().rename('比賽計分資料庫');
+  ensureSheets_();
+  getSpreadsheet_().toast('工作表已準備好', '比賽計分', 3);
+}
+
+function getSpreadsheet_() {
+  return SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function ensureSheets_() {
+  var ss = getSpreadsheet_();
+  var players = ss.getSheetByName(PLAYER_SHEET) || ss.insertSheet(PLAYER_SHEET);
+  if (players.getLastRow() === 0) {
+    players.appendRow(PLAYER_HEADERS);
+    players.getRange(1, 1, 1, PLAYER_HEADERS.length).setFontWeight('bold');
+    players.setFrozenRows(1);
+  }
+  var matches = ss.getSheetByName(MATCH_SHEET) || ss.insertSheet(MATCH_SHEET);
+  if (matches.getLastRow() === 0) {
+    matches.appendRow(MATCH_HEADERS);
+    matches.getRange(1, 1, 1, MATCH_HEADERS.length).setFontWeight('bold');
+    matches.setFrozenRows(1);
+  } else if (matches.getLastColumn() < MATCH_HEADERS.length) {
+    // 舊版工作表升級：補上新欄位標題
+    var start = matches.getLastColumn() + 1;
+    matches.getRange(1, start, 1, MATCH_HEADERS.length - start + 1)
+      .setValues([MATCH_HEADERS.slice(start - 1)]).setFontWeight('bold');
+  }
+  return { players: players, matches: matches };
+}
+
+/* ---------- 積分設定 ---------- */
+
+function getSettings_() {
+  var raw = PropertiesService.getScriptProperties().getProperty('pointsSettings');
+  if (!raw) return DEFAULT_SETTINGS;
+  try {
+    var s = JSON.parse(raw);
+    return {
+      win20: Number(s.win20), loss20: Number(s.loss20),
+      win21: Number(s.win21), loss21: Number(s.loss21)
+    };
+  } catch (e) {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+function saveSettings(settings) {
+  var s = {
+    win20: Number(settings.win20), loss20: Number(settings.loss20),
+    win21: Number(settings.win21), loss21: Number(settings.loss21)
+  };
+  for (var k in s) {
+    if (!isFinite(s[k]) || s[k] < 0) throw new Error('積分請輸入 0 或正數');
+  }
+  PropertiesService.getScriptProperties().setProperty('pointsSettings', JSON.stringify(s));
+  return getData();
+}
+
+/* ---------- 讀取資料 ---------- */
+
+function readPlayers_() {
+  var sheet = ensureSheets_().players;
+  var values = sheet.getDataRange().getValues();
+  var result = [];
+  for (var i = 1; i < values.length; i++) {
+    var number = String(values[i][0]).trim();
+    var name = String(values[i][1]).trim();
+    if (number && name) result.push({ number: number, name: name });
+  }
+  result.sort(function (a, b) {
+    return a.number.localeCompare(b.number, 'zh-Hant', { numeric: true });
+  });
+  return result;
+}
+
+function readMatches_() {
+  var sheet = ensureSheets_().matches;
+  var values = sheet.getDataRange().getValues();
+  var result = [];
+  for (var i = 1; i < values.length; i++) {
+    var row = values[i];
+    if (!row[0]) continue;
+    var aSets = row[11] === '' || row[11] == null ? null : Number(row[11]);
+    var bSets = row[12] === '' || row[12] == null ? null : Number(row[12]);
+    if (aSets === null || bSets === null) {
+      // 舊版紀錄沒有局數：用勝者推估為 2:0 / 0:2，平手推估 1:1
+      if (String(row[8]) === String(row[2])) { aSets = 2; bSets = 0; }
+      else if (String(row[8]) === String(row[4])) { aSets = 0; bSets = 2; }
+      else { aSets = 1; bSets = 1; }
+    }
+    result.push({
+      id: String(row[0]),
+      time: row[1] instanceof Date ? row[1].toISOString() : String(row[1]),
+      aNumber: String(row[2]),
+      aName: String(row[3]),
+      bNumber: String(row[4]),
+      bName: String(row[5]),
+      aScore: Number(row[6]) || 0,
+      bScore: Number(row[7]) || 0,
+      winnerNumber: String(row[8] || ''),
+      winnerName: String(row[9] || ''),
+      note: String(row[10] || ''),
+      aSets: aSets,
+      bSets: bSets,
+      gamesText: String(row[13] || '')
+    });
+  }
+  result.reverse(); // 最新在最上面
+  return result;
+}
+
+/** 網頁載入時一次拿全部資料 */
+function getData() {
+  return { players: readPlayers_(), matches: readMatches_(), settings: getSettings_() };
+}
+
+/* ---------- 選手 ---------- */
+
+function addPlayer(number, name) {
+  number = String(number || '').trim();
+  name = String(name || '').trim();
+  if (!number) throw new Error('請輸入選手號碼');
+  if (!name) throw new Error('請輸入選手姓名');
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var players = readPlayers_();
+    for (var i = 0; i < players.length; i++) {
+      if (players[i].number === number) throw new Error('號碼 ' + number + ' 已經存在（' + players[i].name + '）');
+    }
+    ensureSheets_().players.appendRow([number, name, new Date()]);
+    return getData();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 刪除選手（已有比賽紀錄的選手不允許刪除，避免戰績對不起來） */
+function deletePlayer(number) {
+  number = String(number || '').trim();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var matches = readMatches_();
+    for (var i = 0; i < matches.length; i++) {
+      if (matches[i].aNumber === number || matches[i].bNumber === number) {
+        throw new Error('這位選手已有比賽紀錄，不能刪除。若要更正，請先刪除他的比賽紀錄。');
+      }
+    }
+    var sheet = ensureSheets_().players;
+    var values = sheet.getDataRange().getValues();
+    for (var r = values.length - 1; r >= 1; r--) {
+      if (String(values[r][0]).trim() === number) sheet.deleteRow(r + 1);
+    }
+    return getData();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- 比賽（三戰兩勝） ---------- */
+
+/**
+ * 驗證並整理一場三戰兩勝的結果。
+ * result 兩種格式擇一：
+ *   { mode: 'games', games: [[21,18],[19,21],[21,15]] }  逐局比分（2 或 3 局）
+ *   { mode: 'sets', aSets: 2, bSets: 1 }                  只填局數
+ * 回傳 { aSets, bSets, aScore, bScore, gamesText }
+ */
+function parseResult_(result) {
+  if (!result) throw new Error('請填寫比賽結果');
+
+  if (result.mode === 'sets') {
+    var a = Number(result.aSets), b = Number(result.bSets);
+    var valid = (a === 2 && (b === 0 || b === 1)) || (b === 2 && (a === 0 || a === 1));
+    if (!valid) throw new Error('三戰兩勝的局數只能是 2:0、2:1、1:2 或 0:2');
+    return { aSets: a, bSets: b, aScore: 0, bScore: 0, gamesText: '' };
+  }
+
+  var games = result.games || [];
+  if (games.length < 2 || games.length > 3) throw new Error('請填第 1、2 局比分；打到 1:1 才需要第 3 局');
+
+  var aSets = 0, bSets = 0, aScore = 0, bScore = 0, texts = [];
+  for (var i = 0; i < games.length; i++) {
+    var ga = Number(games[i][0]), gb = Number(games[i][1]);
+    if (!isFinite(ga) || !isFinite(gb) || ga < 0 || gb < 0) throw new Error('第 ' + (i + 1) + ' 局比分請輸入 0 或正整數');
+    ga = Math.round(ga); gb = Math.round(gb);
+    if (ga === gb) throw new Error('第 ' + (i + 1) + ' 局不能平手，請確認比分');
+    if (ga > gb) aSets++; else bSets++;
+    aScore += ga; bScore += gb;
+    texts.push(ga + ':' + gb);
+    if (i === 1 && aSets !== bSets && games.length === 3) {
+      throw new Error('前兩局已分出勝負（2:0），不需要第 3 局');
+    }
+  }
+  if (aSets === 1 && bSets === 1) throw new Error('目前 1:1，請填第 3 局比分');
+  if (aSets !== 2 && bSets !== 2) throw new Error('三戰兩勝必須有一方先贏 2 局');
+  return { aSets: aSets, bSets: bSets, aScore: aScore, bScore: bScore, gamesText: texts.join(', ') };
+}
+
+function addMatch(aNumber, bNumber, result, note) {
+  aNumber = String(aNumber || '').trim();
+  bNumber = String(bNumber || '').trim();
+  note = String(note || '').trim();
+  if (!aNumber || !bNumber) throw new Error('請選擇兩位選手');
+  if (aNumber === bNumber) throw new Error('兩位選手不能是同一人');
+  var parsed = parseResult_(result);
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var players = readPlayers_();
+    var byNumber = {};
+    players.forEach(function (p) { byNumber[p.number] = p; });
+    if (!byNumber[aNumber]) throw new Error('找不到選手號碼 ' + aNumber);
+    if (!byNumber[bNumber]) throw new Error('找不到選手號碼 ' + bNumber);
+
+    var aWon = parsed.aSets > parsed.bSets;
+    var winnerNumber = aWon ? aNumber : bNumber;
+    var winnerName = aWon ? byNumber[aNumber].name : byNumber[bNumber].name;
+
+    var id = Utilities.getUuid().slice(0, 8);
+    ensureSheets_().matches.appendRow([
+      id, new Date(),
+      aNumber, byNumber[aNumber].name,
+      bNumber, byNumber[bNumber].name,
+      parsed.aScore, parsed.bScore,
+      winnerNumber, winnerName,
+      note, parsed.aSets, parsed.bSets, parsed.gamesText
+    ]);
+    return getData();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 刪除一場比賽（填錯時用） */
+function deleteMatch(id) {
+  id = String(id || '').trim();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sheet = ensureSheets_().matches;
+    var values = sheet.getDataRange().getValues();
+    for (var r = values.length - 1; r >= 1; r--) {
+      if (String(values[r][0]) === id) sheet.deleteRow(r + 1);
+    }
+    return getData();
+  } finally {
+    lock.releaseLock();
+  }
+}
