@@ -250,7 +250,20 @@
   </section>
 
   <section>
-    <h2>4. 比賽紀錄</h2>
+    <h2>4. 擊敗積分榜（前十名）</h2>
+    <div class="hint" style="margin-bottom:10px">打贏一位不同的對手得 1 分；重複打贏同一人只算 1 分。同分時依序比：總勝場 → 勝率。</div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>名次</th><th>號碼</th><th class="name">姓名</th><th>擊敗積分</th><th>總勝場</th><th>出賽</th><th>勝率</th>
+        </tr></thead>
+        <tbody id="beatenBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>5. 比賽紀錄</h2>
     <div class="row">
       <div class="field"><label>只看某位選手</label><select id="filterPlayer" onchange="render()"></select></div>
     </div>
@@ -643,6 +656,37 @@ function render() {
         + '<td data-label="得分">' + st.scored + '</td><td data-label="失分">' + st.conceded + '</td>'
         + '<td data-label="淨分">' + (net > 0 ? '+' + net : net) + '</td>'
         + '<td data-label=""><button class="danger" onclick="deletePlayer(\'' + esc(st.number) + '\')">刪除</button></td></tr>';
+    }).join('');
+  }
+
+  // 擊敗積分榜：打贏一位不同的對手得 1 分（重複打贏同一人只算 1 分），列前十名
+  var beatenMap = {};
+  state.players.forEach(function (p) { beatenMap[p.number] = {}; });
+  state.matches.forEach(function (m) {
+    if (m.aSets > m.bSets && beatenMap[m.aNumber]) beatenMap[m.aNumber][m.bNumber] = true;
+    else if (m.bSets > m.aSets && beatenMap[m.bNumber]) beatenMap[m.bNumber][m.aNumber] = true;
+  });
+  var beatenTop = ranked.map(function (st) {
+    return { number: st.number, name: st.name, beaten: Object.keys(beatenMap[st.number] || {}).length,
+      wins: st.wins, played: st.played };
+  }).filter(function (st) { return st.beaten > 0; })
+    .sort(function (x, y) {
+      var xr = x.played ? x.wins / x.played : 0, yr = y.played ? y.wins / y.played : 0;
+      return y.beaten - x.beaten || y.wins - x.wins || yr - xr
+        || x.number.localeCompare(y.number, 'zh-Hant', { numeric: true });
+    }).slice(0, 10);
+  var beatenBody = document.getElementById('beatenBody');
+  if (!beatenTop.length) {
+    beatenBody.innerHTML = '<tr><td colspan="7" class="empty">還沒有人打贏對手，開始比賽吧</td></tr>';
+  } else {
+    var medals = ['🥇', '🥈', '🥉'];
+    beatenBody.innerHTML = beatenTop.map(function (st, i) {
+      var rate = st.played ? Math.round(st.wins / st.played * 100) + '%' : '—';
+      return '<tr><td data-label="名次">' + (medals[i] ? medals[i] + ' ' : '') + (i + 1) + '</td>'
+        + '<td data-label="號碼">' + esc(st.number) + '</td><td class="name" data-label="姓名">' + esc(st.name) + '</td>'
+        + '<td class="points" data-label="擊敗積分">' + st.beaten + '</td>'
+        + '<td data-label="總勝場">' + st.wins + '</td><td data-label="出賽">' + st.played + '</td>'
+        + '<td data-label="勝率">' + rate + '</td></tr>';
     }).join('');
   }
 
