@@ -143,6 +143,22 @@
     .match button.danger { align-self: flex-end; }
     footer { font-size: 12px; letter-spacing: 1px; }
   }
+
+  /* 擊敗積分榜：手機上也維持表格，姓名在最左、積分次之 */
+  @media (max-width: 640px) {
+    .beatenWrap { overflow-x: auto; }
+    table.beatenTable { display: table; width: 100%; min-width: 340px; }
+    table.beatenTable thead { display: table-header-group; }
+    table.beatenTable tbody { display: table-row-group; }
+    table.beatenTable tr { display: table-row; background: none; border: 0; padding: 0; margin: 0; }
+    table.beatenTable th, table.beatenTable td {
+      display: table-cell; width: auto; padding: 8px 6px; font-size: 13px;
+      text-align: center; white-space: nowrap; border-bottom: 1px solid rgba(246,196,83,.18);
+    }
+    table.beatenTable td::before { content: none; }
+    table.beatenTable th.name, table.beatenTable td.name { text-align: left; font-size: 14px; }
+    table.beatenTable td.points { font-size: 16px; }
+  }
 </style>
 </head>
 <body>
@@ -252,10 +268,10 @@
   <section>
     <h2>4. 擊敗積分榜（前十名）</h2>
     <div class="hint" style="margin-bottom:10px">打贏一位不同的對手得 1 分；重複打贏同一人只算 1 分。同分時依序比：總勝場 → 勝率。</div>
-    <div class="tablewrap">
-      <table>
+    <div class="tablewrap beatenWrap">
+      <table class="beatenTable">
         <thead><tr>
-          <th>名次</th><th>號碼</th><th class="name">姓名</th><th>擊敗積分</th><th>總勝場</th><th>出賽</th><th>勝率</th>
+          <th class="name">姓名</th><th>擊敗積分</th><th>號碼</th><th>總勝場</th><th>出賽</th><th>勝率</th>
         </tr></thead>
         <tbody id="beatenBody"></tbody>
       </table>
@@ -677,14 +693,14 @@ function render() {
     }).slice(0, 10);
   var beatenBody = document.getElementById('beatenBody');
   if (!beatenTop.length) {
-    beatenBody.innerHTML = '<tr><td colspan="7" class="empty">還沒有人打贏對手，開始比賽吧</td></tr>';
+    beatenBody.innerHTML = '<tr><td colspan="6" class="empty">還沒有人打贏對手，開始比賽吧</td></tr>';
   } else {
     var medals = ['🥇', '🥈', '🥉'];
     beatenBody.innerHTML = beatenTop.map(function (st, i) {
       var rate = st.played ? Math.round(st.wins / st.played * 100) + '%' : '—';
-      return '<tr><td data-label="名次">' + (medals[i] ? medals[i] + ' ' : '') + (i + 1) + '</td>'
-        + '<td data-label="號碼">' + esc(st.number) + '</td><td class="name" data-label="姓名">' + esc(st.name) + '</td>'
+      return '<tr><td class="name" data-label="姓名">' + (medals[i] ? medals[i] + ' ' : '') + (i + 1) + '. ' + esc(st.name) + '</td>'
         + '<td class="points" data-label="擊敗積分">' + st.beaten + '</td>'
+        + '<td data-label="號碼">' + esc(st.number) + '</td>'
         + '<td data-label="總勝場">' + st.wins + '</td><td data-label="出賽">' + st.played + '</td>'
         + '<td data-label="勝率">' + rate + '</td></tr>';
     }).join('');
