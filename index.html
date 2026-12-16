@@ -79,6 +79,10 @@
   td.points { font-weight: bold; font-size: 17px; color: #ffd166; text-shadow: 0 0 10px rgba(255,209,102,.55); }
   .tablewrap { overflow-x: auto; }
   .match { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 18px 4px; border-bottom: 1px solid rgba(246,196,83,.22); font-size: 16px; line-height: 2; letter-spacing: .06em; }
+  th.name, td.name { padding-right: 2px; }
+  th.numCol, td.numCol { padding-left: 2px; text-align: left; }
+  .playerTag { display: inline-block; white-space: nowrap; background: rgba(255,255,255,.07); border: 1px solid rgba(246,196,83,.35); border-radius: 10px; padding: 2px 12px; letter-spacing: .02em; }
+  .playerTag .pnum { color: #ffd98a; font-weight: 700; margin-right: 6px; }
   .seqBadge { display: inline-block; background: rgba(246,196,83,.18); color: #ffd98a; border: 1px solid rgba(246,196,83,.55); border-radius: 999px; padding: 1px 12px; margin-right: 10px; font-size: 13px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
   .match .meta { font-size: 13px; color: #b9d6c6; margin-top: 6px; line-height: 1.9; letter-spacing: .05em; }
   .winner { font-weight: bold; color: #8ff0b3; text-shadow: 0 0 8px rgba(74,222,128,.5); }
@@ -247,9 +251,6 @@
       </div>
       <div class="field"><label>靠左欄位</label>
         <select id="leftColumn" onchange="render()">
-          <option value="rank">名次</option>
-          <option value="name">姓名</option>
-          <option value="number">號碼</option>
           <option value="points">積分</option>
           <option value="played">出賽</option>
           <option value="wins">勝</option>
@@ -284,7 +285,7 @@
   </section>
 
   <section>
-    <h2>4. 擊敗積分榜（前十名）</h2>
+    <h2>4. 擊敗積分榜（前二十名）</h2>
     <div class="hint" style="margin-bottom:10px">打贏一位不同的對手得 1 分；重複打贏同一人只算 1 分。同分時依序比：總勝場 → 勝率。</div>
     <div class="tablewrap beatenWrap">
       <table class="beatenTable">
@@ -300,7 +301,9 @@
     <h2>5. 比賽紀錄</h2>
     <div class="row">
       <div class="field"><label>只看某位選手</label><select id="filterPlayer" onchange="render()"></select></div>
+      <button onclick="exportMatchesExcel()">匯出 Excel</button>
     </div>
+    <div class="hint">匯出目前篩選的比賽紀錄（選「全部選手」就是全部），依場次序號排列。</div>
     <div id="matchList" style="margin-top:6px"></div>
   </section>
 
@@ -644,6 +647,41 @@ function playerOptions(selected, includeAll) {
   return html;
 }
 
+function exportMatchesExcel() {
+  var filter = document.getElementById('filterPlayer').value;
+  var rows = state.matches
+    .map(function (m, i) { return { m: m, seq: matchSeqOf(m, i) }; })
+    .filter(function (x) { return !filter || x.m.aNumber === filter || x.m.bNumber === filter; })
+    .sort(function (x, y) { return x.seq - y.seq; });
+  function cell(v) {
+    return '<td>' + String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</td>';
+  }
+  var html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">'
+    + '<tr><th>場次序號</th><th>時間</th><th>選手A號碼</th><th>選手A姓名</th><th>A勝局</th><th>B勝局</th>'
+    + '<th>選手B號碼</th><th>選手B姓名</th><th>各局比分</th><th>勝者</th><th>積分</th><th>備註</th></tr>'
+    + rows.map(function (x) {
+        var m = x.m;
+        var time = '';
+        try { time = new Date(m.time).toLocaleString('zh-TW'); } catch (e) {}
+        var winner = m.aSets > m.bSets ? m.aNumber + ' ' + m.aName : m.bNumber + ' ' + m.bName;
+        return '<tr>' + cell(x.seq) + cell(time) + cell(m.aNumber) + cell(m.aName)
+          + cell(m.aSets) + cell(m.bSets) + cell(m.bNumber) + cell(m.bName)
+          + cell(m.gamesText || '') + cell(winner)
+          + cell(pointsFor(m.aSets, m.bSets) + ' : ' + pointsFor(m.bSets, m.aSets))
+          + cell(m.note || '') + '</tr>';
+      }).join('')
+    + '</table></body></html>';
+  var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '比賽紀錄.xls';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+}
+
 function matchSeqOf(m, idx) {
   var n = Number(m.seq);
   if (isFinite(n) && n > 0) return n;
@@ -703,9 +741,9 @@ function render() {
 
   // 積分排名欄位：使用者選的欄位移到最左邊，其餘維持原順序，刪除鈕固定最右
   var columns = [
-    { key: 'rank', label: '名次', value: function (st) { return st.rank; } },
-    { key: 'number', label: '號碼', value: function (st) { return esc(st.number); } },
-    { key: 'name', label: '姓名', cls: 'name', value: function (st) { return esc(st.name); } },
+    { key: 'rank', label: '名次', fixed: true, value: function (st) { return st.rank; } },
+    { key: 'name', label: '姓名', cls: 'name', fixed: true, value: function (st) { return esc(st.name); } },
+    { key: 'number', label: '選手號碼', cls: 'numCol', fixed: true, value: function (st) { return esc(st.number); } },
     { key: 'points', label: '積分', cls: 'points', value: function (st) { return st.points; } },
     { key: 'played', label: '出賽', value: function (st) { return st.played; } },
     { key: 'wins', label: '勝', value: function (st) { return st.wins; } },
@@ -718,10 +756,14 @@ function render() {
     { key: 'conceded', label: '失分', value: function (st) { return st.conceded; } },
     { key: 'net', label: '淨分', value: function (st) { var n = st.scored - st.conceded; return n > 0 ? '+' + n : n; } }
   ];
-  var leftKey = leftSel ? leftSel.value : 'rank';
+  var leftKey = leftSel ? leftSel.value : 'points';
+  if (!columns.some(function (c) { return c.key === leftKey && !c.fixed; })) leftKey = 'points';
+  if (leftSel) leftSel.value = leftKey;
   try { localStorage.setItem('scoring-left-column', leftKey); } catch (e) {}
-  var orderedColumns = columns.filter(function (c) { return c.key === leftKey; })
-    .concat(columns.filter(function (c) { return c.key !== leftKey; }));
+  // 最左三欄固定：名次、姓名、選手號碼；接著是使用者選的靠左欄位，再來是其餘欄位
+  var orderedColumns = columns.filter(function (c) { return c.fixed; })
+    .concat(columns.filter(function (c) { return !c.fixed && c.key === leftKey; }))
+    .concat(columns.filter(function (c) { return !c.fixed && c.key !== leftKey; }));
   document.getElementById('statsHead').innerHTML = orderedColumns.map(function (c) {
     return '<th' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + c.label + '</th>';
   }).join('') + '<th></th>';
@@ -738,7 +780,7 @@ function render() {
     }).join('');
   }
 
-  // 擊敗積分榜：打贏一位不同的對手得 1 分（重複打贏同一人只算 1 分），列前十名
+  // 擊敗積分榜：打贏一位不同的對手得 1 分（重複打贏同一人只算 1 分），列前二十名
   var beatenMap = {};
   state.players.forEach(function (p) { beatenMap[p.number] = {}; });
   state.matches.forEach(function (m) {
@@ -753,7 +795,7 @@ function render() {
       var xr = x.played ? x.wins / x.played : 0, yr = y.played ? y.wins / y.played : 0;
       return y.beaten - x.beaten || y.wins - x.wins || yr - xr
         || x.number.localeCompare(y.number, 'zh-Hant', { numeric: true });
-    }).slice(0, 10);
+    }).slice(0, 20);
   var beatenBody = document.getElementById('beatenBody');
   if (!beatenTop.length) {
     beatenBody.innerHTML = '<tr><td colspan="6" class="empty">還沒有人打贏對手，開始比賽吧</td></tr>';
@@ -788,9 +830,9 @@ function render() {
       var pts = '積分 ' + pointsFor(m.aSets, m.bSets) + ' : ' + pointsFor(m.bSets, m.aSets);
       return '<div class="match"><div>'
         + '<span class="seqBadge">第 ' + x.seq + ' 場</span>'
-        + '<span class="' + (aWin ? 'winner' : '') + '">' + esc(m.aNumber) + ' ' + esc(m.aName) + '</span>'
+        + '<span class="playerTag' + (aWin ? ' winner' : '') + '"><span class="pnum">' + esc(m.aNumber) + '</span>' + esc(m.aName) + '</span>'
         + ' <b>' + m.aSets + ' : ' + m.bSets + '</b> '
-        + '<span class="' + (bWin ? 'winner' : '') + '">' + esc(m.bNumber) + ' ' + esc(m.bName) + '</span>'
+        + '<span class="playerTag' + (bWin ? ' winner' : '') + '"><span class="pnum">' + esc(m.bNumber) + '</span>' + esc(m.bName) + '</span>'
         + esc(detail)
         + '<div class="meta">' + esc(time) + '・' + pts + (m.note ? '・' + esc(m.note) : '') + '</div>'
         + '</div><button class="danger" onclick="deleteMatch(\'' + esc(m.id) + '\')">刪除</button></div>';
