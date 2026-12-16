@@ -13,7 +13,7 @@ var PLAYER_SHEET = '選手';
 var MATCH_SHEET = '比賽紀錄';
 var PLAYER_HEADERS = ['選手號碼', '姓名', '建立時間'];
 var MATCH_HEADERS = ['比賽編號', '時間', '選手A號碼', '選手A姓名', '選手B號碼', '選手B姓名',
-  'A總得分', 'B總得分', '勝者號碼', '勝者姓名', '備註', 'A勝局', 'B勝局', '各局比分'];
+  'A總得分', 'B總得分', '勝者號碼', '勝者姓名', '備註', 'A勝局', 'B勝局', '各局比分', '場次序號'];
 var DEFAULT_SETTINGS = { win20: 3, loss20: 0, win21: 2, loss21: 1 };
 
 /**
@@ -36,7 +36,7 @@ function doPost(e) {
       getData: function () { return getData(); },
       addPlayer: function () { return addPlayer(args[0], args[1]); },
       deletePlayer: function () { return deletePlayer(args[0]); },
-      addMatch: function () { return addMatch(args[0], args[1], args[2], args[3]); },
+      addMatch: function () { return addMatch(args[0], args[1], args[2], args[3], args[4]); },
       deleteMatch: function () { return deleteMatch(args[0]); },
       saveSettings: function () { return saveSettings(args[0]); }
     };
@@ -64,7 +64,6 @@ function onOpen() {
 function 初始化() {
   getSpreadsheet_().rename('比賽計分資料庫');
   ensureSheets_();
-  getSpreadsheet_().toast('工作表已準備好', '比賽計分', 3);
 }
 
 function getSpreadsheet_() {
@@ -142,6 +141,7 @@ function readMatches_() {
   var sheet = ensureSheets_().matches;
   var values = sheet.getDataRange().getValues();
   var result = [];
+  var fallbackSeq = 0;
   for (var i = 1; i < values.length; i++) {
     var row = values[i];
     if (!row[0]) continue;
@@ -153,8 +153,11 @@ function readMatches_() {
       else if (String(row[8]) === String(row[4])) { aSets = 0; bSets = 2; }
       else { aSets = 1; bSets = 1; }
     }
+    fallbackSeq++;
+    var seq = row[14] === '' || row[14] == null ? fallbackSeq : Number(row[14]);
     result.push({
       id: String(row[0]),
+      seq: seq,
       time: row[1] instanceof Date ? row[1].toISOString() : String(row[1]),
       aNumber: String(row[2]),
       aName: String(row[3]),
@@ -264,7 +267,7 @@ function parseResult_(result) {
   return { aSets: aSets, bSets: bSets, aScore: aScore, bScore: bScore, gamesText: texts.join(', ') };
 }
 
-function addMatch(aNumber, bNumber, result, note) {
+function addMatch(aNumber, bNumber, result, note, seq) {
   aNumber = String(aNumber || '').trim();
   bNumber = String(bNumber || '').trim();
   note = String(note || '').trim();
@@ -285,6 +288,22 @@ function addMatch(aNumber, bNumber, result, note) {
     var winnerNumber = aWon ? aNumber : bNumber;
     var winnerName = aWon ? byNumber[aNumber].name : byNumber[bNumber].name;
 
+    var existing = readMatches_();
+    var seqNum;
+    if (seq === '' || seq == null) {
+      seqNum = existing.reduce(function (mx, m) { return Math.max(mx, Number(m.seq) || 0); }, 0) + 1;
+    } else {
+      seqNum = Number(seq);
+      if (!isFinite(seqNum) || seqNum < 1 || Math.round(seqNum) !== seqNum) {
+        throw new Error('場次序號請輸入正整數，或留空自動編號');
+      }
+      for (var j = 0; j < existing.length; j++) {
+        if (Number(existing[j].seq) === seqNum) {
+          throw new Error('場次序號 ' + seqNum + ' 已經存在，請換一個序號或留空自動編號');
+        }
+      }
+    }
+
     var id = Utilities.getUuid().slice(0, 8);
     ensureSheets_().matches.appendRow([
       id, new Date(),
@@ -292,7 +311,7 @@ function addMatch(aNumber, bNumber, result, note) {
       bNumber, byNumber[bNumber].name,
       parsed.aScore, parsed.bScore,
       winnerNumber, winnerName,
-      note, parsed.aSets, parsed.bSets, parsed.gamesText
+      note, parsed.aSets, parsed.bSets, parsed.gamesText, seqNum
     ]);
     return getData();
   } finally {
