@@ -16,9 +16,9 @@
       radial-gradient(1.5px 1.5px at 32% 8%, rgba(255,255,255,.85) 50%, transparent 51%),
       radial-gradient(2px 2px at 55% 22%, rgba(255,231,160,.8) 50%, transparent 51%),
       radial-gradient(1.5px 1.5px at 5% 45%, rgba(255,255,255,.7) 50%, transparent 51%),
-      radial-gradient(900px 500px at 50% -10%, rgba(46,160,110,.45), transparent 60%),
-      radial-gradient(700px 420px at 100% 0%, rgba(192,57,43,.35), transparent 60%),
-      linear-gradient(180deg, #06182e 0%, #0a2a33 45%, #0d3527 100%);
+      radial-gradient(900px 500px at 50% -10%, rgba(74,222,160,.55), transparent 60%),
+      radial-gradient(700px 420px at 100% 0%, rgba(255,107,94,.45), transparent 60%),
+      linear-gradient(180deg, #14507e 0%, #0f6a6e 45%, #177a52 100%);
     background-attachment: fixed;
   }
   #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
@@ -30,7 +30,7 @@
     -webkit-background-clip: text; background-clip: text; color: transparent;
     text-shadow: 0 0 24px rgba(246,196,83,.25);
   }
-  header .subtitle { color: #cfe8d8; font-size: 14px; letter-spacing: 4px; }
+  header .subtitle { color: #eafff2; font-size: 14px; letter-spacing: 4px; }
   .garland { display: flex; justify-content: center; gap: 18px; padding: 4px 0 2px; }
   .garland span { width: 10px; height: 10px; border-radius: 50%; animation: twinkle 1.6s ease-in-out infinite alternate; }
   .garland span:nth-child(4n+1) { background: #ff5a4e; box-shadow: 0 0 12px 3px rgba(255,90,78,.75); }
@@ -40,7 +40,7 @@
   @keyframes twinkle { from { opacity: .35; transform: scale(.8); } to { opacity: 1; transform: scale(1.15); } }
   main { max-width: 900px; margin: 0 auto; padding: 14px 14px 34px; }
   section {
-    background: rgba(8, 34, 44, .72); border: 1px solid rgba(246,196,83,.45);
+    background: rgba(16, 84, 96, .62); border: 1px solid rgba(255,217,138,.75);
     border-radius: 18px; padding: 18px; margin-bottom: 16px;
     box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -73,28 +73,33 @@
   .msg.err { color: #ffb3ab; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { padding: 8px 6px; border-bottom: 1px solid rgba(246,196,83,.22); text-align: center; white-space: nowrap; }
-  th { background: rgba(18, 77, 52, .85); color: #ffd98a; }
+  th { background: rgba(22, 150, 96, .92); color: #fff3cf; }
   tbody tr:nth-child(1) td { background: rgba(246,196,83,.14); }
   td.name, th.name { text-align: left; }
   td.points { font-weight: bold; font-size: 17px; color: #ffd166; text-shadow: 0 0 10px rgba(255,209,102,.55); }
   .tablewrap { overflow-x: auto; }
   .match { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 18px 4px; border-bottom: 1px solid rgba(246,196,83,.22); font-size: 16px; line-height: 2; letter-spacing: .06em; }
+  th.chosenCol { background: linear-gradient(180deg, #ffb703, #fb8500); color: #3d2400; font-size: 15px; box-shadow: inset 0 0 0 2px #ffe9b8; }
+  td.chosenCol { background: rgba(255,183,3,.38) !important; font-weight: 800; font-size: 16px; color: #fff3cf; box-shadow: inset 2px 0 0 #ffb703, inset -2px 0 0 #ffb703; }
+  /* 姓名＋選手號碼同一組：兩欄連成一個框 */
+  td.name { background: rgba(255,217,138,.14); box-shadow: inset 2px 0 0 rgba(255,217,138,.9), inset 0 2px 0 rgba(255,217,138,.9), inset 0 -2px 0 rgba(255,217,138,.9); }
+  td.numCol { background: rgba(255,217,138,.14); box-shadow: inset -2px 0 0 rgba(255,217,138,.9), inset 0 2px 0 rgba(255,217,138,.9), inset 0 -2px 0 rgba(255,217,138,.9); }
   th.name, td.name { padding-right: 2px; }
   th.numCol, td.numCol { padding-left: 2px; text-align: left; }
   .playerTag { display: inline-block; white-space: nowrap; background: rgba(255,255,255,.07); border: 1px solid rgba(246,196,83,.35); border-radius: 10px; padding: 2px 12px; letter-spacing: .02em; }
   .playerTag .pnum { color: #ffd98a; font-weight: 700; margin-right: 6px; }
   .seqBadge { display: inline-block; background: rgba(246,196,83,.18); color: #ffd98a; border: 1px solid rgba(246,196,83,.55); border-radius: 999px; padding: 1px 12px; margin-right: 10px; font-size: 13px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
-  .match .meta { font-size: 13px; color: #b9d6c6; margin-top: 6px; line-height: 1.9; letter-spacing: .05em; }
+  .match .meta { font-size: 13px; color: #d9ffe9; margin-top: 6px; line-height: 1.9; letter-spacing: .05em; }
   .winner { font-weight: bold; color: #8ff0b3; text-shadow: 0 0 8px rgba(74,222,128,.5); }
-  .empty { color: #b9d6c6; text-align: center; padding: 16px 0; }
+  .empty { color: #d9ffe9; text-align: center; padding: 16px 0; }
   .modeTabs { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
   .modeTabs button { background: rgba(255,255,255,.08); color: #ffe9b8; font-size: 14px; padding: 8px 16px; box-shadow: none; }
   .modeTabs button.active { background: linear-gradient(180deg, #2e9e62, #17663e); color: #fff; box-shadow: 0 4px 14px rgba(46,158,98,.5); }
   .gameRow { display: flex; gap: 8px; align-items: end; margin-top: 8px; }
   .gameRow .glabel { width: 52px; font-size: 14px; color: #ffe9b8; padding-bottom: 12px; }
   .colon { font-weight: bold; padding-bottom: 12px; color: #ffd98a; }
-  .hint { font-size: 13px; color: #b9d6c6; margin-top: 8px; }
-  footer { text-align: center; color: #9fc6ae; font-size: 13px; letter-spacing: 2px; padding: 4px 0 10px; }
+  .hint { font-size: 13px; color: #d9ffe9; margin-top: 8px; }
+  footer { text-align: center; color: #c9f5da; font-size: 13px; letter-spacing: 2px; padding: 4px 0 10px; }
 
   /* ---------- RWD：平板與手機 ---------- */
   @media (max-width: 900px) {
@@ -182,6 +187,11 @@
       <button id="addPlayerBtn" onclick="addPlayer()">新增</button>
     </div>
     <div class="msg" id="playerMsg"></div>
+    <h2 style="margin-top:18px">批次新增選手（快速輸入）</h2>
+    <div class="hint" style="margin-bottom:8px">一行一位，格式「號碼 姓名」（也可用逗號分隔）；只寫姓名會自動編號。一次貼上很多人，按一次就全部加入。</div>
+    <textarea id="batchPlayers" rows="5" placeholder="1 王小明&#10;2 李小華&#10;陳大文" style="width:100%;padding:10px;border:1px solid rgba(246,196,83,.55);border-radius:10px;font-size:16px;background:rgba(255,253,245,.96);color:#263238"></textarea>
+    <div class="row" style="margin-top:8px"><button id="batchAddBtn" onclick="addPlayersBatch()">批次新增</button></div>
+    <div class="msg" id="batchMsg"></div>
   </section>
 
   <section>
@@ -286,11 +296,11 @@
 
   <section>
     <h2>4. 擊敗積分榜（前二十名）</h2>
-    <div class="hint" style="margin-bottom:10px">打贏一位不同的對手得 1 分；重複打贏同一人只算 1 分。同分時依序比：總勝場 → 勝率。</div>
+    <div class="hint" style="margin-bottom:10px">打贏一位不同的對手得 1 分；重複打贏同一人只算 1 分。同分時依序比：總勝場 → 勝率。選手不超過 20 位時全部列出。</div>
     <div class="tablewrap beatenWrap">
       <table class="beatenTable">
         <thead><tr>
-          <th class="name">姓名</th><th>擊敗積分</th><th>號碼</th><th>總勝場</th><th>出賽</th><th>勝率</th>
+          <th class="name">姓名</th><th>擊敗積分</th><th>總勝場</th><th>出賽</th><th>勝率</th>
         </tr></thead>
         <tbody id="beatenBody"></tbody>
       </table>
@@ -371,6 +381,26 @@
       var data = load();
       if (data.players.some(function (p) { return p.number === number; })) throw new Error('號碼 ' + number + ' 已經存在');
       data.players.push({ number: number, name: name });
+      data.players.sort(function (x, y) { return x.number.localeCompare(y.number, 'zh-Hant', { numeric: true }); });
+      save(data); return data;
+    },
+    addPlayers: function (list) {
+      var data = load();
+      var existing = {};
+      data.players.forEach(function (p) { existing[p.number] = true; });
+      var maxNum = data.players.reduce(function (mx, p) {
+        var n = Number(p.number); return isFinite(n) ? Math.max(mx, n) : mx;
+      }, 0);
+      var prepared = list.map(function (item) {
+        var number = String(item.number || '').trim();
+        var name = String(item.name || '').trim();
+        if (!name) throw new Error('有選手缺少姓名，請檢查名單');
+        if (!number) number = String(++maxNum);
+        if (existing[number]) throw new Error('號碼 ' + number + ' 已經存在，請檢查名單');
+        existing[number] = true;
+        return { number: number, name: name };
+      });
+      prepared.forEach(function (p) { data.players.push(p); });
       data.players.sort(function (x, y) { return x.number.localeCompare(y.number, 'zh-Hant', { numeric: true }); });
       save(data); return data;
     },
@@ -546,6 +576,21 @@ function addPlayer() {
   callServer('addPlayer', [number, name], 'playerMsg', '已新增 ' + number + ' ' + name, 'addPlayerBtn');
 }
 
+function addPlayersBatch() {
+  var text = document.getElementById('batchPlayers').value.trim();
+  if (!text) { setMsg('batchMsg', '請先貼上選手名單，一行一位', false); return; }
+  var list = text.split(/\r?\n/).map(function (line) { return line.trim(); })
+    .filter(function (line) { return line; })
+    .map(function (line) {
+      var parts = line.split(/[\s,，、\t]+/).filter(function (x) { return x; });
+      if (parts.length >= 2) return { number: parts[0], name: parts.slice(1).join(' ') };
+      return { number: '', name: parts[0] };
+    });
+  if (!list.length) { setMsg('batchMsg', '沒有讀到選手，請檢查格式', false); return; }
+  document.getElementById('batchPlayers').value = '';
+  callServer('addPlayers', [list], 'batchMsg', '已批次新增 ' + list.length + ' 位選手', 'batchAddBtn');
+}
+
 function val(id) { return document.getElementById(id).value.trim(); }
 
 function addMatch() {
@@ -574,6 +619,16 @@ function addMatch() {
       games.push([Number(ga), Number(gb)]);
     }
     result = { mode: 'games', games: games };
+  }
+
+  var previous = state.matches
+    .map(function (m, i) { return { m: m, seq: matchSeqOf(m, i) }; })
+    .filter(function (x) {
+      return (x.m.aNumber === a && x.m.bNumber === b) || (x.m.aNumber === b && x.m.bNumber === a);
+    });
+  if (previous.length) {
+    var seqList = previous.map(function (x) { return '第 ' + x.seq + ' 場'; }).join('、');
+    if (!confirm('這兩位選手已經對打過 ' + previous.length + ' 場（' + seqList + '）。\n確定要再輸入一場嗎？')) return;
   }
 
   ['g1a','g1b','g2a','g2b','g3a','g3b','note'].forEach(function (id) { document.getElementById(id).value = ''; });
@@ -765,7 +820,8 @@ function render() {
     .concat(columns.filter(function (c) { return !c.fixed && c.key === leftKey; }))
     .concat(columns.filter(function (c) { return !c.fixed && c.key !== leftKey; }));
   document.getElementById('statsHead').innerHTML = orderedColumns.map(function (c) {
-    return '<th' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + c.label + '</th>';
+    var cls = (c.cls ? c.cls + ' ' : '') + (c.key === leftKey ? 'chosenCol' : '');
+    return '<th' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + '>' + (c.key === leftKey ? '⭐ ' : '') + c.label + '</th>';
   }).join('') + '<th></th>';
 
   var tbody = document.getElementById('statsBody');
@@ -774,7 +830,8 @@ function render() {
   } else {
     tbody.innerHTML = stats.map(function (st) {
       return '<tr>' + orderedColumns.map(function (c) {
-        return '<td' + (c.cls ? ' class="' + c.cls + '"' : '') + ' data-label="' + c.label + '">' + c.value(st) + '</td>';
+        var cls = (c.cls ? c.cls + ' ' : '') + (c.key === leftKey ? 'chosenCol' : '');
+        return '<td' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + ' data-label="' + c.label + '">' + c.value(st) + '</td>';
       }).join('')
         + '<td data-label=""><button class="danger" onclick="deletePlayer(\'' + esc(st.number) + '\')">刪除</button></td></tr>';
     }).join('');
@@ -790,7 +847,7 @@ function render() {
   var beatenTop = ranked.map(function (st) {
     return { number: st.number, name: st.name, beaten: Object.keys(beatenMap[st.number] || {}).length,
       wins: st.wins, played: st.played };
-  }).filter(function (st) { return st.beaten > 0; })
+  })
     .sort(function (x, y) {
       var xr = x.played ? x.wins / x.played : 0, yr = y.played ? y.wins / y.played : 0;
       return y.beaten - x.beaten || y.wins - x.wins || yr - xr
@@ -798,14 +855,14 @@ function render() {
     }).slice(0, 20);
   var beatenBody = document.getElementById('beatenBody');
   if (!beatenTop.length) {
-    beatenBody.innerHTML = '<tr><td colspan="6" class="empty">還沒有人打贏對手，開始比賽吧</td></tr>';
+    beatenBody.innerHTML = '<tr><td colspan="5" class="empty">還沒有選手，先在上面新增吧</td></tr>';
   } else {
     var medals = ['🥇', '🥈', '🥉'];
     beatenBody.innerHTML = beatenTop.map(function (st, i) {
       var rate = st.played ? Math.round(st.wins / st.played * 100) + '%' : '—';
-      return '<tr><td class="name" data-label="姓名">' + (medals[i] ? medals[i] + ' ' : '') + (i + 1) + '. ' + esc(st.name) + '</td>'
+      return '<tr><td class="name" data-label="姓名">' + (medals[i] ? medals[i] + ' ' : '') + (i + 1) + '. '
+        + '<span class="playerTag"><span class="pnum">' + esc(st.number) + '</span>' + esc(st.name) + '</span></td>'
         + '<td class="points" data-label="擊敗積分">' + st.beaten + '</td>'
-        + '<td data-label="號碼">' + esc(st.number) + '</td>'
         + '<td data-label="總勝場">' + st.wins + '</td><td data-label="出賽">' + st.played + '</td>'
         + '<td data-label="勝率">' + rate + '</td></tr>';
     }).join('');

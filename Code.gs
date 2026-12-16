@@ -35,6 +35,7 @@ function doPost(e) {
     var handlers = {
       getData: function () { return getData(); },
       addPlayer: function () { return addPlayer(args[0], args[1]); },
+      addPlayers: function () { return addPlayers(args[0]); },
       deletePlayer: function () { return deletePlayer(args[0]); },
       addMatch: function () { return addMatch(args[0], args[1], args[2], args[3], args[4]); },
       deleteMatch: function () { return deleteMatch(args[0]); },
@@ -198,6 +199,37 @@ function addPlayer(number, name) {
       if (players[i].number === number) throw new Error('號碼 ' + number + ' 已經存在（' + players[i].name + '）');
     }
     ensureSheets_().players.appendRow([number, name, new Date()]);
+    return getData();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 批次新增選手：list = [{number, name}]，number 可留空自動編號；任一筆有問題整批不加入 */
+function addPlayers(list) {
+  if (!list || !list.length) throw new Error('請先貼上選手名單，一行一位');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var players = readPlayers_();
+    var existing = {};
+    var maxNum = 0;
+    players.forEach(function (p) {
+      existing[p.number] = true;
+      var n = Number(p.number);
+      if (isFinite(n)) maxNum = Math.max(maxNum, n);
+    });
+    var prepared = list.map(function (item) {
+      var number = String((item && item.number) || '').trim();
+      var name = String((item && item.name) || '').trim();
+      if (!name) throw new Error('有選手缺少姓名，請檢查名單');
+      if (!number) number = String(++maxNum);
+      if (existing[number]) throw new Error('號碼 ' + number + ' 已經存在，請檢查名單');
+      existing[number] = true;
+      return [number, name, new Date()];
+    });
+    var sheet = ensureSheets_().players;
+    sheet.getRange(sheet.getLastRow() + 1, 1, prepared.length, 3).setValues(prepared);
     return getData();
   } finally {
     lock.releaseLock();
