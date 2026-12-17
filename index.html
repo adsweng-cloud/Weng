@@ -220,6 +220,17 @@
 <main>
 
   <section>
+    <h2>🏆 目前比賽</h2>
+    <div class="row">
+      <div class="field"><label>切換比賽</label><select id="competitionSel" onchange="switchCompetition(this.value)"></select></div>
+      <button onclick="createCompetition()">＋ 新增比賽</button>
+      <button onclick="renameCompetition()">改名</button>
+    </div>
+    <div class="hint">每場比賽的選手與紀錄各自獨立；切換回去就能看舊比賽的排名與紀錄。</div>
+    <div class="msg" id="compMsg"></div>
+  </section>
+
+  <section>
     <h2>1. 新增選手</h2>
     <div class="row">
       <div class="field small"><label>選手號碼</label><input id="newNumber" inputmode="numeric" placeholder="例如 01"></div>
@@ -631,7 +642,7 @@ function unlockSite() {
 }
 lockCheck();
 
-var state = { players: [], matches: [], settings: { win20: 3, loss20: 0, win21: 2, loss21: 1 } };
+var state = { players: [], matches: [], settings: { win20: 3, loss20: 0, win21: 2, loss21: 1 }, competitions: [], currentCompetition: '' };
 var mode = 'games';
 
 function esc(s) {
@@ -655,12 +666,15 @@ function setMode(m) {
 }
 
 function callServer(fnName, args, msgId, okText, btnId, onSuccess) {
+  var scoped = ['addPlayer','addPlayers','deletePlayer','addMatch','addMatches','deleteMatch','saveSettings'];
+  if (scoped.indexOf(fnName) >= 0) args = args.concat([state.currentCompetition || '']);
   var btn = btnId ? document.getElementById(btnId) : null;
   if (btn) btn.disabled = true;
   var runner = google.script.run
     .withSuccessHandler(function (data) {
       if (btn) btn.disabled = false;
       state = data;
+      try { if (state.currentCompetition) localStorage.setItem('scoring-competition', state.currentCompetition); } catch (e) {}
       render();
       if (onSuccess) onSuccess();
       if (msgId) setMsg(msgId, okText, true);
@@ -767,6 +781,22 @@ function addMatchesBatch() {
   callServer('addMatches', [list], 'batchMatchMsg', '已批次記錄 ' + list.length + ' 場比賽', 'batchMatchBtn', function () {
     document.getElementById('batchMatches').value = '';
   });
+}
+
+function switchCompetition(compId) {
+  callServer('getData', [compId], 'compMsg', '已切換比賽', null);
+}
+function createCompetition() {
+  var name = prompt('新比賽名稱（例如：2027 新年盃）');
+  if (!name || !name.trim()) return;
+  if (!confirm('建立新比賽「' + name.trim() + '」？新比賽選手與紀錄從空白開始，舊比賽保留可切換回去看。')) return;
+  callServer('createCompetition', [name.trim()], 'compMsg', '已建立新比賽，開始加入選手吧', null);
+}
+function renameCompetition() {
+  var current = (state.competitions || []).filter(function (c) { return c.id === state.currentCompetition; })[0];
+  var name = prompt('比賽名稱', current ? current.name : '');
+  if (!name || !name.trim()) return;
+  callServer('renameCompetition', [state.currentCompetition, name.trim()], 'compMsg', '已改名', null);
 }
 
 function val(id) { return document.getElementById(id).value.trim(); }
@@ -952,6 +982,14 @@ function renderColToggles(elId, section, cols) {
 }
 
 function render() {
+  var compSel = document.getElementById('competitionSel');
+  if (compSel) {
+    var comps = state.competitions && state.competitions.length
+      ? state.competitions : [{ id: state.currentCompetition || 'c1', name: '第一屆比賽' }];
+    compSel.innerHTML = comps.map(function (c) {
+      return '<option value="' + esc(c.id) + '"' + (c.id === state.currentCompetition ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+    }).join('');
+  }
   var aSel = document.getElementById('playerA');
   var bSel = document.getElementById('playerB');
   var fSel = document.getElementById('filterPlayer');
@@ -1150,10 +1188,12 @@ function render() {
   }
 }
 
+var savedComp = '';
+try { savedComp = localStorage.getItem('scoring-competition') || ''; } catch (e) {}
 google.script.run
   .withSuccessHandler(function (data) { state = data; render(); })
   .withFailureHandler(function (err) { alert('載入失敗：' + (err.message || err)); })
-  .getData();
+  .getData(savedComp);
 </script>
 </body>
 </html>

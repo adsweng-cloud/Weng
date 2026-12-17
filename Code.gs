@@ -11,9 +11,9 @@
 var SPREADSHEET_ID = '1BpIqR6n4KMyBa-J2j_DKtisYhVL3AddTvJttgp0YwOw'; // 比賽計分資料庫試算表
 var PLAYER_SHEET = '選手';
 var MATCH_SHEET = '比賽紀錄';
-var PLAYER_HEADERS = ['選手號碼', '姓名', '建立時間'];
+var PLAYER_HEADERS = ['選手號碼', '姓名', '建立時間', '所屬比賽'];
 var MATCH_HEADERS = ['比賽編號', '時間', '選手A號碼', '選手A姓名', '選手B號碼', '選手B姓名',
-  'A總得分', 'B總得分', '勝者號碼', '勝者姓名', '備註', 'A勝局', 'B勝局', '各局比分', '場次序號'];
+  'A總得分', 'B總得分', '勝者號碼', '勝者姓名', '備註', 'A勝局', 'B勝局', '各局比分', '場次序號', '所屬比賽'];
 var DEFAULT_SETTINGS = { win20: 3, loss20: 0, win21: 2, loss21: 1 };
 
 /**
@@ -33,14 +33,16 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents);
     var args = req.args || [];
     var handlers = {
-      getData: function () { return getData(); },
-      addPlayer: function () { return addPlayer(args[0], args[1]); },
-      addPlayers: function () { return addPlayers(args[0]); },
-      deletePlayer: function () { return deletePlayer(args[0]); },
-      addMatch: function () { return addMatch(args[0], args[1], args[2], args[3], args[4]); },
-      addMatches: function () { return addMatches(args[0]); },
-      deleteMatch: function () { return deleteMatch(args[0]); },
-      saveSettings: function () { return saveSettings(args[0]); }
+      getData: function () { return getData(args[0]); },
+      addPlayer: function () { return addPlayer(args[0], args[1], args[2]); },
+      addPlayers: function () { return addPlayers(args[0], args[1]); },
+      deletePlayer: function () { return deletePlayer(args[0], args[1]); },
+      addMatch: function () { return addMatch(args[0], args[1], args[2], args[3], args[4], args[5]); },
+      addMatches: function () { return addMatches(args[0], args[1]); },
+      deleteMatch: function () { return deleteMatch(args[0], args[1]); },
+      saveSettings: function () { return saveSettings(args[0], args[1]); },
+      createCompetition: function () { return createCompetition(args[0]); },
+      renameCompetition: function () { return renameCompetition(args[0], args[1]); }
     };
     if (!handlers[req.action]) throw new Error('未知操作：' + req.action);
     return json_({ ok: true, data: handlers[req.action]() });
@@ -79,6 +81,10 @@ function ensureSheets_() {
     players.appendRow(PLAYER_HEADERS);
     players.getRange(1, 1, 1, PLAYER_HEADERS.length).setFontWeight('bold');
     players.setFrozenRows(1);
+  } else if (players.getLastColumn() < PLAYER_HEADERS.length) {
+    var pStart = players.getLastColumn() + 1;
+    players.getRange(1, pStart, 1, PLAYER_HEADERS.length - pStart + 1)
+      .setValues([PLAYER_HEADERS.slice(pStart - 1)]).setFontWeight('bold');
   }
   var matches = ss.getSheetByName(MATCH_SHEET) || ss.insertSheet(MATCH_SHEET);
   if (matches.getLastRow() === 0) {
@@ -92,6 +98,56 @@ function ensureSheets_() {
       .setValues([MATCH_HEADERS.slice(start - 1)]).setFontWeight('bold');
   }
   return { players: players, matches: matches };
+}
+
+/* ---------- 多比賽 ---------- */
+
+var DEFAULT_COMPETITION = { id: 'c1', name: '第一屆比賽' };
+
+function getCompetitions_() {
+  var raw = PropertiesService.getScriptProperties().getProperty('competitions');
+  if (!raw) return [DEFAULT_COMPETITION];
+  try {
+    var list = JSON.parse(raw);
+    return list && list.length ? list : [DEFAULT_COMPETITION];
+  } catch (e) { return [DEFAULT_COMPETITION]; }
+}
+
+function resolveComp_(compId) {
+  var list = getCompetitions_();
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].id === compId) return compId;
+  }
+  return list[0].id;
+}
+
+function createCompetition(name) {
+  name = String(name || '').trim();
+  if (!name) throw new Error('請輸入新比賽名稱');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var list = getCompetitions_();
+    var id = 'c' + Date.now().toString(36);
+    list.push({ id: id, name: name });
+    PropertiesService.getScriptProperties().setProperty('competitions', JSON.stringify(list));
+    return getData(id);
+  } finally { lock.releaseLock(); }
+}
+
+function renameCompetition(compId, name) {
+  name = String(name || '').trim();
+  if (!name) throw new Error('請輸入比賽名稱');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var list = getCompetitions_();
+    var found = false;
+    list.forEach(function (c) { if (c.id === compId) { c.name = name; found = true; } });
+    if (!found) throw new Error('找不到這個比賽');
+    PropertiesService.getScriptProperties().setProperty('competitions', JSON.stringify(list));
+    return getData(compId);
+  } finally { lock.releaseLock(); }
 }
 
 /* ---------- 積分設定 ---------- */
@@ -110,7 +166,7 @@ function getSettings_() {
   }
 }
 
-function saveSettings(settings) {
+function saveSettings(settings, compId) {
   var s = {
     win20: Number(settings.win20), loss20: Number(settings.loss20),
     win21: Number(settings.win21), loss21: Number(settings.loss21)
@@ -119,16 +175,19 @@ function saveSettings(settings) {
     if (!isFinite(s[k]) || s[k] < 0) throw new Error('積分請輸入 0 或正數');
   }
   PropertiesService.getScriptProperties().setProperty('pointsSettings', JSON.stringify(s));
-  return getData();
+  return getData(compId);
 }
 
 /* ---------- 讀取資料 ---------- */
 
-function readPlayers_() {
+function readPlayers_(compId) {
+  compId = resolveComp_(compId);
   var sheet = ensureSheets_().players;
   var values = sheet.getDataRange().getValues();
   var result = [];
   for (var i = 1; i < values.length; i++) {
+    var rowComp = String(values[i][3] || '').trim() || DEFAULT_COMPETITION.id;
+    if (rowComp !== compId) continue;
     var number = String(values[i][0]).trim();
     var name = String(values[i][1]).trim();
     if (number && name) result.push({ number: number, name: name });
@@ -139,7 +198,8 @@ function readPlayers_() {
   return result;
 }
 
-function readMatches_() {
+function readMatches_(compId) {
+  compId = resolveComp_(compId);
   var sheet = ensureSheets_().matches;
   var values = sheet.getDataRange().getValues();
   var result = [];
@@ -147,6 +207,8 @@ function readMatches_() {
   for (var i = 1; i < values.length; i++) {
     var row = values[i];
     if (!row[0]) continue;
+    var rowComp = String(row[15] || '').trim() || DEFAULT_COMPETITION.id;
+    if (rowComp !== compId) continue;
     var aSets = row[11] === '' || row[11] == null ? null : Number(row[11]);
     var bSets = row[12] === '' || row[12] == null ? null : Number(row[12]);
     if (aSets === null || bSets === null) {
@@ -180,13 +242,21 @@ function readMatches_() {
 }
 
 /** 網頁載入時一次拿全部資料 */
-function getData() {
-  return { players: readPlayers_(), matches: readMatches_(), settings: getSettings_() };
+function getData(compId) {
+  compId = resolveComp_(compId);
+  return {
+    competitions: getCompetitions_(),
+    currentCompetition: compId,
+    players: readPlayers_(compId),
+    matches: readMatches_(compId),
+    settings: getSettings_()
+  };
 }
 
 /* ---------- 選手 ---------- */
 
-function addPlayer(number, name) {
+function addPlayer(number, name, compId) {
+  compId = resolveComp_(compId);
   number = String(number || '').trim();
   name = String(name || '').trim();
   if (!number) throw new Error('請輸入選手號碼');
@@ -195,24 +265,25 @@ function addPlayer(number, name) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    var players = readPlayers_();
+    var players = readPlayers_(compId);
     for (var i = 0; i < players.length; i++) {
       if (players[i].number === number) throw new Error('號碼 ' + number + ' 已經存在（' + players[i].name + '）');
     }
-    ensureSheets_().players.appendRow([number, name, new Date()]);
-    return getData();
+    ensureSheets_().players.appendRow([number, name, new Date(), compId]);
+    return getData(compId);
   } finally {
     lock.releaseLock();
   }
 }
 
 /** 批次新增選手：list = [{number, name}]，number 可留空自動編號；任一筆有問題整批不加入 */
-function addPlayers(list) {
+function addPlayers(list, compId) {
+  compId = resolveComp_(compId);
   if (!list || !list.length) throw new Error('請先貼上選手名單，一行一位');
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    var players = readPlayers_();
+    var players = readPlayers_(compId);
     var existing = {};
     var maxNum = 0;
     players.forEach(function (p) {
@@ -227,23 +298,24 @@ function addPlayers(list) {
       if (!number) number = String(++maxNum);
       if (existing[number]) throw new Error('號碼 ' + number + ' 已經存在，請檢查名單');
       existing[number] = true;
-      return [number, name, new Date()];
+      return [number, name, new Date(), compId];
     });
     var sheet = ensureSheets_().players;
-    sheet.getRange(sheet.getLastRow() + 1, 1, prepared.length, 3).setValues(prepared);
-    return getData();
+    sheet.getRange(sheet.getLastRow() + 1, 1, prepared.length, 4).setValues(prepared);
+    return getData(compId);
   } finally {
     lock.releaseLock();
   }
 }
 
 /** 刪除選手（已有比賽紀錄的選手不允許刪除，避免戰績對不起來） */
-function deletePlayer(number) {
+function deletePlayer(number, compId) {
+  compId = resolveComp_(compId);
   number = String(number || '').trim();
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    var matches = readMatches_();
+    var matches = readMatches_(compId);
     for (var i = 0; i < matches.length; i++) {
       if (matches[i].aNumber === number || matches[i].bNumber === number) {
         throw new Error('這位選手已有比賽紀錄，不能刪除。若要更正，請先刪除他的比賽紀錄。');
@@ -252,9 +324,10 @@ function deletePlayer(number) {
     var sheet = ensureSheets_().players;
     var values = sheet.getDataRange().getValues();
     for (var r = values.length - 1; r >= 1; r--) {
-      if (String(values[r][0]).trim() === number) sheet.deleteRow(r + 1);
+      var rowComp = String(values[r][3] || '').trim() || DEFAULT_COMPETITION.id;
+      if (String(values[r][0]).trim() === number && rowComp === compId) sheet.deleteRow(r + 1);
     }
-    return getData();
+    return getData(compId);
   } finally {
     lock.releaseLock();
   }
@@ -300,7 +373,8 @@ function parseResult_(result) {
   return { aSets: aSets, bSets: bSets, aScore: aScore, bScore: bScore, gamesText: texts.join(', ') };
 }
 
-function addMatch(aNumber, bNumber, result, note, seq) {
+function addMatch(aNumber, bNumber, result, note, seq, compId) {
+  compId = resolveComp_(compId);
   aNumber = String(aNumber || '').trim();
   bNumber = String(bNumber || '').trim();
   note = String(note || '').trim();
@@ -311,7 +385,7 @@ function addMatch(aNumber, bNumber, result, note, seq) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    var players = readPlayers_();
+    var players = readPlayers_(compId);
     var byNumber = {};
     players.forEach(function (p) { byNumber[p.number] = p; });
     if (!byNumber[aNumber]) throw new Error('找不到選手號碼 ' + aNumber);
@@ -321,7 +395,7 @@ function addMatch(aNumber, bNumber, result, note, seq) {
     var winnerNumber = aWon ? aNumber : bNumber;
     var winnerName = aWon ? byNumber[aNumber].name : byNumber[bNumber].name;
 
-    var existing = readMatches_();
+    var existing = readMatches_(compId);
     var seqNum;
     if (seq === '' || seq == null) {
       seqNum = existing.reduce(function (mx, m) { return Math.max(mx, Number(m.seq) || 0); }, 0) + 1;
@@ -344,21 +418,22 @@ function addMatch(aNumber, bNumber, result, note, seq) {
       bNumber, byNumber[bNumber].name,
       parsed.aScore, parsed.bScore,
       winnerNumber, winnerName,
-      note, parsed.aSets, parsed.bSets, parsed.gamesText, seqNum
+      note, parsed.aSets, parsed.bSets, parsed.gamesText, seqNum, compId
     ]);
-    return getData();
+    return getData(compId);
   } finally {
     lock.releaseLock();
   }
 }
 
 /** 批次記錄比賽：list = [{a, b, result, note}]，序號自動接續；任一筆有問題整批不加入 */
-function addMatches(list) {
+function addMatches(list, compId) {
+  compId = resolveComp_(compId);
   if (!list || !list.length) throw new Error('請先貼上比賽結果，一行一場');
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    var players = readPlayers_();
+    var players = readPlayers_(compId);
     var byNumber = {};
     players.forEach(function (pl) { byNumber[pl.number] = pl; });
     var prepared = list.map(function (item, idx) {
@@ -378,7 +453,7 @@ function addMatches(list) {
         note: String((item && item.note) || '').trim()
       };
     });
-    var existing = readMatches_();
+    var existing = readMatches_(compId);
     var nextSeq = existing.reduce(function (mx, m) { return Math.max(mx, Number(m.seq) || 0); }, 0) + 1;
     var now = new Date();
     var rows = prepared.map(function (r) {
@@ -388,19 +463,20 @@ function addMatches(list) {
         r.bNumber, byNumber[r.bNumber].name,
         r.parsed.aScore, r.parsed.bScore,
         r.winnerNumber, r.winnerName,
-        r.note, r.parsed.aSets, r.parsed.bSets, r.parsed.gamesText, nextSeq++
+        r.note, r.parsed.aSets, r.parsed.bSets, r.parsed.gamesText, nextSeq++, compId
       ];
     });
     var sheet = ensureSheets_().matches;
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
-    return getData();
+    return getData(compId);
   } finally {
     lock.releaseLock();
   }
 }
 
 /** 刪除一場比賽（填錯時用） */
-function deleteMatch(id) {
+function deleteMatch(id, compId) {
+  compId = resolveComp_(compId);
   id = String(id || '').trim();
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -410,7 +486,7 @@ function deleteMatch(id) {
     for (var r = values.length - 1; r >= 1; r--) {
       if (String(values[r][0]) === id) sheet.deleteRow(r + 1);
     }
-    return getData();
+    return getData(compId);
   } finally {
     lock.releaseLock();
   }
