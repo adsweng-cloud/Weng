@@ -38,6 +38,7 @@ function doPost(e) {
       addPlayers: function () { return addPlayers(args[0]); },
       deletePlayer: function () { return deletePlayer(args[0]); },
       addMatch: function () { return addMatch(args[0], args[1], args[2], args[3], args[4]); },
+      addMatches: function () { return addMatches(args[0]); },
       deleteMatch: function () { return deleteMatch(args[0]); },
       saveSettings: function () { return saveSettings(args[0]); }
     };
@@ -345,6 +346,53 @@ function addMatch(aNumber, bNumber, result, note, seq) {
       winnerNumber, winnerName,
       note, parsed.aSets, parsed.bSets, parsed.gamesText, seqNum
     ]);
+    return getData();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 批次記錄比賽：list = [{a, b, result, note}]，序號自動接續；任一筆有問題整批不加入 */
+function addMatches(list) {
+  if (!list || !list.length) throw new Error('請先貼上比賽結果，一行一場');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var players = readPlayers_();
+    var byNumber = {};
+    players.forEach(function (pl) { byNumber[pl.number] = pl; });
+    var prepared = list.map(function (item, idx) {
+      var aNumber = String((item && item.a) || '').trim();
+      var bNumber = String((item && item.b) || '').trim();
+      if (!byNumber[aNumber]) throw new Error('第 ' + (idx + 1) + ' 場找不到選手號碼 ' + aNumber);
+      if (!byNumber[bNumber]) throw new Error('第 ' + (idx + 1) + ' 場找不到選手號碼 ' + bNumber);
+      if (aNumber === bNumber) throw new Error('第 ' + (idx + 1) + ' 場兩位選手不能是同一人');
+      var parsed;
+      try { parsed = parseResult_(item.result); }
+      catch (e) { throw new Error('第 ' + (idx + 1) + ' 場：' + e.message); }
+      var aWon = parsed.aSets > parsed.bSets;
+      return {
+        aNumber: aNumber, bNumber: bNumber, parsed: parsed,
+        winnerNumber: aWon ? aNumber : bNumber,
+        winnerName: aWon ? byNumber[aNumber].name : byNumber[bNumber].name,
+        note: String((item && item.note) || '').trim()
+      };
+    });
+    var existing = readMatches_();
+    var nextSeq = existing.reduce(function (mx, m) { return Math.max(mx, Number(m.seq) || 0); }, 0) + 1;
+    var now = new Date();
+    var rows = prepared.map(function (r) {
+      return [
+        Utilities.getUuid().slice(0, 8), now,
+        r.aNumber, byNumber[r.aNumber].name,
+        r.bNumber, byNumber[r.bNumber].name,
+        r.parsed.aScore, r.parsed.bScore,
+        r.winnerNumber, r.winnerName,
+        r.note, r.parsed.aSets, r.parsed.bSets, r.parsed.gamesText, nextSeq++
+      ];
+    });
+    var sheet = ensureSheets_().matches;
+    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
     return getData();
   } finally {
     lock.releaseLock();

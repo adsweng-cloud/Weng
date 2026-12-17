@@ -248,6 +248,12 @@
       <button id="addMatchBtn" onclick="addMatch()">送出結果</button>
     </div>
     <div class="msg" id="matchMsg"></div>
+
+    <h2 style="margin-top:18px">批次輸入比賽結果</h2>
+    <div class="hint" style="margin-bottom:8px">一行一場：選手A號碼 選手B號碼 局數，例如「1 2 2:0」；也可以填各局比分「1 2 11:9 11:8」。最後可加備註。場次序號自動接續編號。</div>
+    <textarea id="batchMatches" rows="5" placeholder="1 2 2:0&#10;3 4 11:9 9:11 11:7 第一輪" style="width:100%;padding:10px;border:1px solid rgba(246,196,83,.55);border-radius:10px;font-size:16px;background:rgba(255,253,245,.96);color:#263238"></textarea>
+    <div class="row" style="margin-top:8px"><button id="batchMatchBtn" onclick="addMatchesBatch()">批次送出</button></div>
+    <div class="msg" id="batchMatchMsg"></div>
   </section>
 
   <section>
@@ -462,6 +468,13 @@
       });
       save(data); return data;
     },
+    addMatches: function (list) {
+      var data = load();
+      list.forEach(function (item) { parseResult(item.result); });
+      var result = data;
+      list.forEach(function (item) { result = demoApi.addMatch(item.a, item.b, item.result, item.note, ''); });
+      return result;
+    },
     deleteMatch: function (id) {
       var data = load();
       data.matches = data.matches.filter(function (m) { return m.id !== id; });
@@ -631,6 +644,63 @@ function addPlayersBatch() {
   }
   callServer('addPlayers', [list], 'batchMsg', '已批次新增 ' + list.length + ' 位選手', 'batchAddBtn', function () {
     document.getElementById('batchPlayers').value = '';
+  });
+}
+
+function addMatchesBatch() {
+  var text = document.getElementById('batchMatches').value.trim();
+  if (!text) { setMsg('batchMatchMsg', '請先貼上比賽結果，一行一場', false); return; }
+  var byNumber = {}, byName = {};
+  state.players.forEach(function (pl) { byNumber[pl.number] = pl; byName[pl.name] = pl; });
+  function resolve(token) {
+    if (byNumber[token]) return token;
+    if (byName[token]) return byName[token].number;
+    return null;
+  }
+  var list = [], errors = [];
+  text.split(/\r?\n/).forEach(function (raw, idx) {
+    var line = raw.trim();
+    if (!line) return;
+    var lineNo = idx + 1;
+    var tokens = line.split(/[\s,，、\t]+/).filter(function (x) { return x; });
+    if (tokens.length < 3) { errors.push('第 ' + lineNo + ' 行格式不對（要：A號碼 B號碼 比分）'); return; }
+    var a = resolve(tokens[0]), b = resolve(tokens[1]);
+    if (!a) { errors.push('第 ' + lineNo + ' 行找不到選手「' + tokens[0] + '」'); return; }
+    if (!b) { errors.push('第 ' + lineNo + ' 行找不到選手「' + tokens[1] + '」'); return; }
+    if (a === b) { errors.push('第 ' + lineNo + ' 行兩位選手不能是同一人'); return; }
+    var scores = [], noteParts = [];
+    tokens.slice(2).forEach(function (t) {
+      var m = t.match(/^(\d+)[:：](\d+)$/);
+      if (m && !noteParts.length) scores.push([Number(m[1]), Number(m[2])]);
+      else noteParts.push(t);
+    });
+    if (!scores.length) { errors.push('第 ' + lineNo + ' 行沒有比分'); return; }
+    var result;
+    if (scores.length === 1 && scores[0][0] <= 2 && scores[0][1] <= 2) {
+      result = { mode: 'sets', aSets: scores[0][0], bSets: scores[0][1] };
+    } else if (scores.length >= 2 && scores.length <= 3) {
+      result = { mode: 'games', games: scores };
+    } else {
+      errors.push('第 ' + lineNo + ' 行比分格式不對（局數如 2:0，或各局如 11:9 11:8）'); return;
+    }
+    list.push({ a: a, b: b, result: result, note: noteParts.join(' ') });
+  });
+  if (errors.length) { setMsg('batchMatchMsg', errors.join('；') + '。內容先保留，改好再按一次', false); return; }
+  if (!list.length) { setMsg('batchMatchMsg', '沒有讀到比賽，請檢查格式', false); return; }
+
+  var pairKey = function (x, y) { return [x, y].sort().join('|'); };
+  var seenPairs = {};
+  state.matches.forEach(function (m) { seenPairs[pairKey(m.aNumber, m.bNumber)] = true; });
+  var repeats = [];
+  list.forEach(function (item) {
+    var k = pairKey(item.a, item.b);
+    if (seenPairs[k]) repeats.push(byNumber[item.a].name + ' vs ' + byNumber[item.b].name);
+    seenPairs[k] = true;
+  });
+  if (repeats.length && !confirm('以下對戰已經打過（或在這批裡重複）：\n' + repeats.join('\n') + '\n確定要輸入嗎？')) return;
+
+  callServer('addMatches', [list], 'batchMatchMsg', '已批次記錄 ' + list.length + ' 場比賽', 'batchMatchBtn', function () {
+    document.getElementById('batchMatches').value = '';
   });
 }
 
