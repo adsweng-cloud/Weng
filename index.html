@@ -18,7 +18,7 @@
       radial-gradient(1.5px 1.5px at 5% 45%, rgba(255,255,255,.7) 50%, transparent 51%),
       radial-gradient(900px 500px at 50% -10%, rgba(74,222,160,.55), transparent 60%),
       radial-gradient(700px 420px at 100% 0%, rgba(255,107,94,.45), transparent 60%),
-      linear-gradient(180deg, #14507e 0%, #0f6a6e 45%, #177a52 100%);
+      linear-gradient(180deg, #2b7bbb 0%, #15919b 45%, #22a06b 100%);
     background-attachment: fixed;
   }
   #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
@@ -40,12 +40,12 @@
   @keyframes twinkle { from { opacity: .35; transform: scale(.8); } to { opacity: 1; transform: scale(1.15); } }
   main { max-width: 900px; margin: 0 auto; padding: 14px 14px 34px; }
   section {
-    background: rgba(16, 84, 96, .62); border: 1px solid rgba(255,217,138,.75);
+    background: linear-gradient(160deg, rgba(255,255,255,.22), rgba(20,120,130,.45)); border: 1px solid rgba(255,233,184,.9);
     border-radius: 18px; padding: 18px; margin-bottom: 16px;
-    box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12);
+    box-shadow: 0 12px 32px rgba(6,60,80,.35), inset 0 1px 0 rgba(255,255,255,.35);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   }
-  h2 { margin: 0 0 12px; font-size: 18px; color: #ffd98a; letter-spacing: 1px; }
+  h2 { margin: 0 0 12px; font-size: 19px; color: #fff0c2; letter-spacing: 1px; text-shadow: 0 1px 8px rgba(255,183,3,.45); }
   h2::before { content: "❄ "; color: #bfe9ff; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
   label { display: block; font-size: 13px; color: #ffe9b8; margin-bottom: 4px; }
@@ -58,7 +58,7 @@
   .field.small { flex: 0 1 90px; }
   button {
     padding: 10px 18px; border: 1px solid rgba(255,217,138,.8); border-radius: 999px;
-    background: linear-gradient(180deg, #d63a2f, #a51f1f); color: #fff8e7;
+    background: linear-gradient(180deg, #ff6b5e, #e63946); color: #ffffff;
     font-size: 16px; font-weight: 600; cursor: pointer;
     box-shadow: 0 4px 14px rgba(192,57,43,.5);
   }
@@ -73,21 +73,25 @@
   .msg.err { color: #ffb3ab; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { padding: 8px 6px; border-bottom: 1px solid rgba(246,196,83,.22); text-align: center; white-space: nowrap; }
-  th { background: rgba(22, 150, 96, .92); color: #fff3cf; }
-  tbody tr:nth-child(1) td { background: rgba(246,196,83,.14); }
+  th { background: linear-gradient(180deg, #2fbf82, #159a68); color: #ffffff; }
+  tbody tr:nth-child(even) td { background: rgba(255,255,255,.08); }
+  tbody tr:nth-child(1) td { background: rgba(255,209,102,.28); }
   td.name, th.name { text-align: left; }
   td.points { font-weight: bold; font-size: 17px; color: #ffd166; text-shadow: 0 0 10px rgba(255,209,102,.55); }
   .tablewrap { overflow-x: auto; }
+  table.matchTable td { padding: 12px 8px; font-size: 15px; letter-spacing: .03em; }
+  table.matchTable td.seqCell { font-weight: 800; color: #fff0c2; white-space: nowrap; }
+  table.matchTable td.scoreCell { font-weight: 800; font-size: 17px; color: #ffffff; }
   .match { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 18px 4px; border-bottom: 1px solid rgba(246,196,83,.22); font-size: 16px; line-height: 2; letter-spacing: .06em; }
+  th.chosenCol2 { background: linear-gradient(180deg, #38bdf8, #0284c7); color: #ffffff; font-size: 15px; box-shadow: inset 0 0 0 2px #bae6fd; }
+  td.chosenCol2 { background: rgba(56,189,248,.35) !important; font-weight: 800; font-size: 16px; color: #f0f9ff; box-shadow: inset 2px 0 0 #38bdf8, inset -2px 0 0 #38bdf8; }
   th.chosenCol { background: linear-gradient(180deg, #ffb703, #fb8500); color: #3d2400; font-size: 15px; box-shadow: inset 0 0 0 2px #ffe9b8; }
   td.chosenCol { background: rgba(255,183,3,.38) !important; font-weight: 800; font-size: 16px; color: #fff3cf; box-shadow: inset 2px 0 0 #ffb703, inset -2px 0 0 #ffb703; }
-  /* 姓名＋選手號碼同一組：兩欄連成一個框 */
-  td.name { background: rgba(255,217,138,.14); box-shadow: inset 2px 0 0 rgba(255,217,138,.9), inset 0 2px 0 rgba(255,217,138,.9), inset 0 -2px 0 rgba(255,217,138,.9); }
-  td.numCol { background: rgba(255,217,138,.14); box-shadow: inset -2px 0 0 rgba(255,217,138,.9), inset 0 2px 0 rgba(255,217,138,.9), inset 0 -2px 0 rgba(255,217,138,.9); }
   th.name, td.name { padding-right: 2px; }
   th.numCol, td.numCol { padding-left: 2px; text-align: left; }
-  .playerTag { display: inline-block; white-space: nowrap; background: rgba(255,255,255,.07); border: 1px solid rgba(246,196,83,.35); border-radius: 10px; padding: 2px 12px; letter-spacing: .02em; }
-  .playerTag .pnum { color: #ffd98a; font-weight: 700; margin-right: 6px; }
+  .playerTag { display: inline-block; white-space: nowrap; background: rgba(255,248,231,.92); color: #274156; border: 1.5px solid #f6c453; border-radius: 10px; padding: 2px 12px; letter-spacing: .02em; font-weight: 600; box-shadow: 0 2px 6px rgba(6,60,80,.25); }
+  .playerTag.winner { background: linear-gradient(180deg,#b8f7c9,#7be495); border-color: #2fbf82; color: #14532d; }
+  .playerTag .pnum { color: #d97706; font-weight: 800; margin-right: 6px; }
   .seqBadge { display: inline-block; background: rgba(246,196,83,.18); color: #ffd98a; border: 1px solid rgba(246,196,83,.55); border-radius: 999px; padding: 1px 12px; margin-right: 10px; font-size: 13px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
   .match .meta { font-size: 13px; color: #d9ffe9; margin-top: 6px; line-height: 1.9; letter-spacing: .05em; }
   .winner { font-weight: bold; color: #8ff0b3; text-shadow: 0 0 8px rgba(74,222,128,.5); }
@@ -274,6 +278,22 @@
           <option value="net">淨分</option>
         </select>
       </div>
+      <div class="field"><label>次靠左欄位</label>
+        <select id="leftColumn2" onchange="render()">
+          <option value="">（不選）</option>
+          <option value="points">積分</option>
+          <option value="played">出賽</option>
+          <option value="wins">勝</option>
+          <option value="losses">敗</option>
+          <option value="winRate">勝率</option>
+          <option value="setsWon">勝局</option>
+          <option value="setsLost">敗局</option>
+          <option value="setDiff">局差</option>
+          <option value="scored">得分</option>
+          <option value="conceded">失分</option>
+          <option value="net">淨分</option>
+        </select>
+      </div>
     </div>
     <div class="tablewrap" style="margin-top:10px">
       <table>
@@ -314,7 +334,14 @@
       <button onclick="exportMatchesExcel()">匯出 Excel</button>
     </div>
     <div class="hint">匯出目前篩選的比賽紀錄（選「全部選手」就是全部），依場次序號排列。</div>
-    <div id="matchList" style="margin-top:6px"></div>
+    <div class="tablewrap" style="margin-top:10px">
+      <table class="matchTable">
+        <thead><tr>
+          <th>場次</th><th>時間</th><th>選手 A</th><th>局數</th><th>選手 B</th><th>各局比分</th><th>積分</th><th>備註</th><th></th>
+        </tr></thead>
+        <tbody id="matchBody"></tbody>
+      </table>
+    </div>
   </section>
 
 <footer>🎁 MERRY CHRISTMAS ・ 願每場比賽都有魔法 🎁</footer>
@@ -814,8 +841,9 @@ function render() {
   // 積分排名欄位：使用者選的欄位移到最左邊，其餘維持原順序，刪除鈕固定最右
   var columns = [
     { key: 'rank', label: '名次', fixed: true, value: function (st) { return st.rank; } },
-    { key: 'name', label: '姓名', cls: 'name', fixed: true, value: function (st) { return esc(st.name); } },
-    { key: 'number', label: '選手號碼', cls: 'numCol', fixed: true, value: function (st) { return esc(st.number); } },
+    { key: 'player', label: '選手', cls: 'name', fixed: true, value: function (st) {
+        return '<span class="playerTag"><span class="pnum">' + esc(st.number) + '</span>' + esc(st.name) + '</span>';
+      } },
     { key: 'points', label: '積分', cls: 'points', value: function (st) { return st.points; } },
     { key: 'played', label: '出賽', value: function (st) { return st.played; } },
     { key: 'wins', label: '勝', value: function (st) { return st.wins; } },
@@ -832,22 +860,36 @@ function render() {
   if (!columns.some(function (c) { return c.key === leftKey && !c.fixed; })) leftKey = 'points';
   if (leftSel) leftSel.value = leftKey;
   try { localStorage.setItem('scoring-left-column', leftKey); } catch (e) {}
-  // 最左三欄固定：名次、姓名、選手號碼；接著是使用者選的靠左欄位，再來是其餘欄位
+  var leftSel2 = document.getElementById('leftColumn2');
+  if (leftSel2 && !leftSel2.dataset.ready) {
+    leftSel2.dataset.ready = '1';
+    try { var savedLeft2 = localStorage.getItem('scoring-left-column-2'); if (savedLeft2) leftSel2.value = savedLeft2; } catch (e) {}
+  }
+  var leftKey2 = leftSel2 ? leftSel2.value : '';
+  if (leftKey2 === leftKey || !columns.some(function (c) { return c.key === leftKey2 && !c.fixed; })) leftKey2 = '';
+  if (leftSel2) leftSel2.value = leftKey2;
+  try { localStorage.setItem('scoring-left-column-2', leftKey2); } catch (e) {}
+  // 最左固定：名次、選手（號碼＋姓名一組）；接著靠左欄位、次靠左欄位，再來是其餘欄位
   var orderedColumns = columns.filter(function (c) { return c.fixed; })
     .concat(columns.filter(function (c) { return !c.fixed && c.key === leftKey; }))
-    .concat(columns.filter(function (c) { return !c.fixed && c.key !== leftKey; }));
+    .concat(columns.filter(function (c) { return !c.fixed && c.key === leftKey2; }))
+    .concat(columns.filter(function (c) { return !c.fixed && c.key !== leftKey && c.key !== leftKey2; }));
+  function chosenCls(c) {
+    return (c.cls ? c.cls + ' ' : '') + (c.key === leftKey ? 'chosenCol' : c.key === leftKey2 ? 'chosenCol2' : '');
+  }
   document.getElementById('statsHead').innerHTML = orderedColumns.map(function (c) {
-    var cls = (c.cls ? c.cls + ' ' : '') + (c.key === leftKey ? 'chosenCol' : '');
-    return '<th' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + '>' + (c.key === leftKey ? '⭐ ' : '') + c.label + '</th>';
+    var cls = chosenCls(c);
+    var mark = c.key === leftKey ? '⭐ ' : c.key === leftKey2 ? '🔹 ' : '';
+    return '<th' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + '>' + mark + c.label + '</th>';
   }).join('') + '<th></th>';
 
   var tbody = document.getElementById('statsBody');
   if (!stats.length) {
-    tbody.innerHTML = '<tr><td colspan="15" class="empty">還沒有選手，先在上面新增吧</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="14" class="empty">還沒有選手，先在上面新增吧</td></tr>';
   } else {
     tbody.innerHTML = stats.map(function (st) {
       return '<tr>' + orderedColumns.map(function (c) {
-        var cls = (c.cls ? c.cls + ' ' : '') + (c.key === leftKey ? 'chosenCol' : '');
+        var cls = chosenCls(c);
         return '<td' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + ' data-label="' + c.label + '">' + c.value(st) + '</td>';
       }).join('')
         + '<td data-label=""><button class="danger" onclick="deletePlayer(\'' + esc(st.number) + '\')">刪除</button></td></tr>';
@@ -891,25 +933,27 @@ function render() {
     .map(function (m, i) { return { m: m, seq: matchSeqOf(m, i) }; })
     .filter(function (x) { return !filter || x.m.aNumber === filter || x.m.bNumber === filter; })
     .sort(function (x, y) { return x.seq - y.seq; });
-  var list = document.getElementById('matchList');
+  var matchBody = document.getElementById('matchBody');
   if (!matches.length) {
-    list.innerHTML = '<div class="empty">還沒有比賽紀錄</div>';
+    matchBody.innerHTML = '<tr><td colspan="9" class="empty">還沒有比賽紀錄</td></tr>';
   } else {
-    list.innerHTML = matches.map(function (x) {
+    matchBody.innerHTML = matches.map(function (x) {
       var m = x.m;
       var aWin = m.aSets > m.bSets, bWin = m.bSets > m.aSets;
       var time = '';
       try { time = new Date(m.time).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
-      var detail = m.gamesText ? '（' + m.gamesText + '）' : '';
-      var pts = '積分 ' + pointsFor(m.aSets, m.bSets) + ' : ' + pointsFor(m.bSets, m.aSets);
-      return '<div class="match"><div>'
-        + '<span class="seqBadge">第 ' + x.seq + ' 場</span>'
-        + '<span class="playerTag' + (aWin ? ' winner' : '') + '"><span class="pnum">' + esc(m.aNumber) + '</span>' + esc(m.aName) + '</span>'
-        + ' <b>' + m.aSets + ' : ' + m.bSets + '</b> '
-        + '<span class="playerTag' + (bWin ? ' winner' : '') + '"><span class="pnum">' + esc(m.bNumber) + '</span>' + esc(m.bName) + '</span>'
-        + esc(detail)
-        + '<div class="meta">' + esc(time) + '・' + pts + (m.note ? '・' + esc(m.note) : '') + '</div>'
-        + '</div><button class="danger" onclick="deleteMatch(\'' + esc(m.id) + '\')">刪除</button></div>';
+      var pts = pointsFor(m.aSets, m.bSets) + ' : ' + pointsFor(m.bSets, m.aSets);
+      return '<tr>'
+        + '<td class="seqCell" data-label="場次">第 ' + x.seq + ' 場</td>'
+        + '<td data-label="時間">' + esc(time) + '</td>'
+        + '<td data-label="選手 A"><span class="playerTag' + (aWin ? ' winner' : '') + '"><span class="pnum">' + esc(m.aNumber) + '</span>' + esc(m.aName) + '</span></td>'
+        + '<td class="scoreCell" data-label="局數">' + m.aSets + ' : ' + m.bSets + '</td>'
+        + '<td data-label="選手 B"><span class="playerTag' + (bWin ? ' winner' : '') + '"><span class="pnum">' + esc(m.bNumber) + '</span>' + esc(m.bName) + '</span></td>'
+        + '<td data-label="各局比分">' + esc(m.gamesText || '—') + '</td>'
+        + '<td data-label="積分">' + pts + '</td>'
+        + '<td data-label="備註">' + esc(m.note || '—') + '</td>'
+        + '<td data-label=""><button class="danger" onclick="deleteMatch(\'' + esc(m.id) + '\')">刪除</button></td>'
+        + '</tr>';
     }).join('');
   }
 }
