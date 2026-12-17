@@ -549,7 +549,7 @@ function setMode(m) {
   document.getElementById('setsBox').style.display = m === 'sets' ? '' : 'none';
 }
 
-function callServer(fnName, args, msgId, okText, btnId) {
+function callServer(fnName, args, msgId, okText, btnId, onSuccess) {
   var btn = btnId ? document.getElementById(btnId) : null;
   if (btn) btn.disabled = true;
   var runner = google.script.run
@@ -557,6 +557,7 @@ function callServer(fnName, args, msgId, okText, btnId) {
       if (btn) btn.disabled = false;
       state = data;
       render();
+      if (onSuccess) onSuccess();
       if (msgId) setMsg(msgId, okText, true);
     })
     .withFailureHandler(function (err) {
@@ -571,9 +572,10 @@ function addPlayer() {
   var number = document.getElementById('newNumber').value.trim();
   var name = document.getElementById('newName').value.trim();
   if (!number || !name) { setMsg('playerMsg', '號碼和姓名都要填', false); return; }
-  document.getElementById('newNumber').value = '';
-  document.getElementById('newName').value = '';
-  callServer('addPlayer', [number, name], 'playerMsg', '已新增 ' + number + ' ' + name, 'addPlayerBtn');
+  callServer('addPlayer', [number, name], 'playerMsg', '已新增 ' + number + ' ' + name, 'addPlayerBtn', function () {
+    document.getElementById('newNumber').value = '';
+    document.getElementById('newName').value = '';
+  });
 }
 
 function addPlayersBatch() {
@@ -582,13 +584,27 @@ function addPlayersBatch() {
   var list = text.split(/\r?\n/).map(function (line) { return line.trim(); })
     .filter(function (line) { return line; })
     .map(function (line) {
-      var parts = line.split(/[\s,，、\t]+/).filter(function (x) { return x; });
-      if (parts.length >= 2) return { number: parts[0], name: parts.slice(1).join(' ') };
-      return { number: '', name: parts[0] };
+      var m = line.match(/^(\d+)\s*[.、:：)\-]\s*(.+)$/) ||
+              line.match(/^(\d+)[\s,，、\t]+(.+)$/) ||
+              line.match(/^(.+?)[\s,，、\t]+(\d+)$/);
+      if (m && /^\d+$/.test(m[1])) return { number: m[1], name: m[2].trim() };
+      if (m) return { number: m[2], name: m[1].trim() };
+      return { number: '', name: line };
     });
   if (!list.length) { setMsg('batchMsg', '沒有讀到選手，請檢查格式', false); return; }
-  document.getElementById('batchPlayers').value = '';
-  callServer('addPlayers', [list], 'batchMsg', '已批次新增 ' + list.length + ' 位選手', 'batchAddBtn');
+  var seen = {};
+  state.players.forEach(function (p) { seen[p.number] = p.name; });
+  for (var i = 0; i < list.length; i++) {
+    var num = list[i].number;
+    if (num && seen[num]) {
+      setMsg('batchMsg', '號碼 ' + num + ' 已存在（' + seen[num] + '），名單先保留，改好再按一次', false);
+      return;
+    }
+    if (num) seen[num] = list[i].name;
+  }
+  callServer('addPlayers', [list], 'batchMsg', '已批次新增 ' + list.length + ' 位選手', 'batchAddBtn', function () {
+    document.getElementById('batchPlayers').value = '';
+  });
 }
 
 function val(id) { return document.getElementById(id).value.trim(); }
@@ -631,8 +647,9 @@ function addMatch() {
     if (!confirm('這兩位選手已經對打過 ' + previous.length + ' 場（' + seqList + '）。\n確定要再輸入一場嗎？')) return;
   }
 
-  ['g1a','g1b','g2a','g2b','g3a','g3b','note'].forEach(function (id) { document.getElementById(id).value = ''; });
-  callServer('addMatch', [a, b, result, note, seq], 'matchMsg', '已記錄這一場', 'addMatchBtn');
+  callServer('addMatch', [a, b, result, note, seq], 'matchMsg', '已記錄這一場', 'addMatchBtn', function () {
+    ['g1a','g1b','g2a','g2b','g3a','g3b','note'].forEach(function (id) { document.getElementById(id).value = ''; });
+  });
 }
 
 function saveSettings() {
