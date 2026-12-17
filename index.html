@@ -102,6 +102,13 @@
   .gameRow { display: flex; gap: 8px; align-items: end; margin-top: 8px; }
   .gameRow .glabel { width: 52px; font-size: 14px; color: #ffe9b8; padding-bottom: 12px; }
   .colon { font-weight: bold; padding-bottom: 12px; color: #ffd98a; }
+  .colToggles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 2px; font-size: 13px; }
+  .colToggles .ctLabel { color: #ffe9b8; margin-right: 2px; }
+  .colToggles label { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 4px 10px;
+    border: 1px solid rgba(255,233,184,.55); border-radius: 999px; background: rgba(255,255,255,.12);
+    color: #fff8e7; cursor: pointer; font-size: 13px; }
+  .colToggles label.off { opacity: .45; text-decoration: line-through; }
+  .colToggles input { width: auto; margin: 0; accent-color: #ffb703; }
   .hint { font-size: 13px; color: #d9ffe9; margin-top: 8px; }
   footer { text-align: center; color: #c9f5da; font-size: 13px; letter-spacing: 2px; padding: 4px 0 10px; }
 
@@ -301,6 +308,7 @@
         </select>
       </div>
     </div>
+    <div class="colToggles" id="statsColToggles"></div>
     <div class="tablewrap" style="margin-top:10px">
       <table>
         <thead><tr id="statsHead"></tr></thead>
@@ -323,11 +331,10 @@
   <section>
     <h2>4. 擊敗積分榜（前二十名）</h2>
     <div class="hint" style="margin-bottom:10px">打贏一位不同的對手得 1 分；重複打贏同一人只算 1 分。同分時依序比：總勝場 → 勝率。選手不超過 20 位時全部列出。</div>
+    <div class="colToggles" id="beatenColToggles"></div>
     <div class="tablewrap beatenWrap">
       <table class="beatenTable">
-        <thead><tr>
-          <th class="name">姓名</th><th>擊敗積分</th><th>總勝場</th><th>出賽</th><th>勝率</th>
-        </tr></thead>
+        <thead><tr id="beatenHead"></tr></thead>
         <tbody id="beatenBody"></tbody>
       </table>
     </div>
@@ -340,11 +347,10 @@
       <button onclick="exportMatchesExcel()">匯出 Excel</button>
     </div>
     <div class="hint">匯出目前篩選的比賽紀錄（選「全部選手」就是全部），依場次序號排列。</div>
+    <div class="colToggles" id="matchColToggles"></div>
     <div class="tablewrap" style="margin-top:10px">
       <table class="matchTable">
-        <thead><tr>
-          <th>場次</th><th>時間</th><th>選手 A</th><th>局數</th><th>選手 B</th><th>各局比分</th><th>積分</th><th>備註</th><th></th>
-        </tr></thead>
+        <thead><tr id="matchHead"></tr></thead>
         <tbody id="matchBody"></tbody>
       </table>
     </div>
@@ -863,6 +869,29 @@ function nextMatchSeq() {
   return max + 1;
 }
 
+var columnVisibility = { stats: {}, beaten: {}, matches: {} };
+try {
+  var savedVis = JSON.parse(localStorage.getItem('scoring-column-visibility') || '{}');
+  ['stats', 'beaten', 'matches'].forEach(function (k) {
+    if (savedVis[k]) columnVisibility[k] = savedVis[k];
+  });
+} catch (e) {}
+function colVisible(section, key) { return columnVisibility[section][key] !== false; }
+function toggleColumn(section, key, show) {
+  columnVisibility[section][key] = show;
+  try { localStorage.setItem('scoring-column-visibility', JSON.stringify(columnVisibility)); } catch (e) {}
+  render();
+}
+function renderColToggles(elId, section, cols) {
+  var el = document.getElementById(elId);
+  if (!el) return;
+  el.innerHTML = '<span class="ctLabel">顯示欄位：</span>' + cols.map(function (c) {
+    var on = colVisible(section, c.key);
+    return '<label class="' + (on ? '' : 'off') + '"><input type="checkbox"' + (on ? ' checked' : '')
+      + ' onchange="toggleColumn(\'' + section + '\',\'' + c.key + '\',this.checked)">' + c.label + '</label>';
+  }).join('');
+}
+
 function render() {
   var aSel = document.getElementById('playerA');
   var bSel = document.getElementById('playerB');
@@ -941,10 +970,12 @@ function render() {
   if (leftSel2) leftSel2.value = leftKey2;
   try { localStorage.setItem('scoring-left-column-2', leftKey2); } catch (e) {}
   // 最左固定：名次、選手（號碼＋姓名一組）；接著靠左欄位、次靠左欄位，再來是其餘欄位
+  renderColToggles('statsColToggles', 'stats', columns);
   var orderedColumns = columns.filter(function (c) { return c.fixed; })
     .concat(columns.filter(function (c) { return !c.fixed && c.key === leftKey; }))
     .concat(columns.filter(function (c) { return !c.fixed && c.key === leftKey2; }))
-    .concat(columns.filter(function (c) { return !c.fixed && c.key !== leftKey && c.key !== leftKey2; }));
+    .concat(columns.filter(function (c) { return !c.fixed && c.key !== leftKey && c.key !== leftKey2; }))
+    .filter(function (c) { return colVisible('stats', c.key); });
   function chosenCls(c) {
     return (c.cls ? c.cls + ' ' : '') + (c.key === leftKey ? 'chosenCol' : c.key === leftKey2 ? 'chosenCol2' : '');
   }
@@ -956,7 +987,7 @@ function render() {
 
   var tbody = document.getElementById('statsBody');
   if (!stats.length) {
-    tbody.innerHTML = '<tr><td colspan="14" class="empty">還沒有選手，先在上面新增吧</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="' + (orderedColumns.length + 1) + '" class="empty">還沒有選手，先在上面新增吧</td></tr>';
   } else {
     tbody.innerHTML = stats.map(function (st) {
       return '<tr>' + orderedColumns.map(function (c) {
@@ -983,18 +1014,30 @@ function render() {
       return y.beaten - x.beaten || y.wins - x.wins || (y.played > 0) - (x.played > 0) || yr - xr
         || x.number.localeCompare(y.number, 'zh-Hant', { numeric: true });
     }).slice(0, 20);
+  var medals = ['🥇', '🥈', '🥉'];
+  var beatenCols = [
+    { key: 'name', label: '姓名', cls: 'name', value: function (st, i) {
+        return (medals[i] ? medals[i] + ' ' : '') + (i + 1) + '. '
+          + '<span class="playerTag"><span class="pnum">' + esc(st.number) + '</span>' + esc(st.name) + '</span>';
+      } },
+    { key: 'beaten', label: '擊敗積分', cls: 'points', value: function (st) { return st.beaten; } },
+    { key: 'wins', label: '總勝場', value: function (st) { return st.wins; } },
+    { key: 'played', label: '出賽', value: function (st) { return st.played; } },
+    { key: 'winRate', label: '勝率', value: function (st) { return st.played ? Math.round(st.wins / st.played * 100) + '%' : '—'; } }
+  ];
+  renderColToggles('beatenColToggles', 'beaten', beatenCols);
+  var beatenVisible = beatenCols.filter(function (c) { return colVisible('beaten', c.key); });
+  document.getElementById('beatenHead').innerHTML = beatenVisible.map(function (c) {
+    return '<th' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + c.label + '</th>';
+  }).join('');
   var beatenBody = document.getElementById('beatenBody');
   if (!beatenTop.length) {
-    beatenBody.innerHTML = '<tr><td colspan="5" class="empty">還沒有選手，先在上面新增吧</td></tr>';
+    beatenBody.innerHTML = '<tr><td colspan="' + Math.max(beatenVisible.length, 1) + '" class="empty">還沒有選手，先在上面新增吧</td></tr>';
   } else {
-    var medals = ['🥇', '🥈', '🥉'];
     beatenBody.innerHTML = beatenTop.map(function (st, i) {
-      var rate = st.played ? Math.round(st.wins / st.played * 100) + '%' : '—';
-      return '<tr><td class="name" data-label="姓名">' + (medals[i] ? medals[i] + ' ' : '') + (i + 1) + '. '
-        + '<span class="playerTag"><span class="pnum">' + esc(st.number) + '</span>' + esc(st.name) + '</span></td>'
-        + '<td class="points" data-label="擊敗積分">' + st.beaten + '</td>'
-        + '<td data-label="總勝場">' + st.wins + '</td><td data-label="出賽">' + st.played + '</td>'
-        + '<td data-label="勝率">' + rate + '</td></tr>';
+      return '<tr>' + beatenVisible.map(function (c) {
+        return '<td' + (c.cls ? ' class="' + c.cls + '"' : '') + ' data-label="' + c.label + '">' + c.value(st, i) + '</td>';
+      }).join('') + '</tr>';
     }).join('');
   }
 
@@ -1004,27 +1047,37 @@ function render() {
     .map(function (m, i) { return { m: m, seq: matchSeqOf(m, i) }; })
     .filter(function (x) { return !filter || x.m.aNumber === filter || x.m.bNumber === filter; })
     .sort(function (x, y) { return x.seq - y.seq; });
+  var matchCols = [
+    { key: 'seq', label: '場次', cls: 'seqCell', value: function (x) { return '第 ' + x.seq + ' 場'; } },
+    { key: 'time', label: '時間', value: function (x) {
+        try { return esc(new Date(x.m.time).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })); }
+        catch (e) { return ''; }
+      } },
+    { key: 'playerA', label: '選手 A', value: function (x) {
+        return '<span class="playerTag' + (x.m.aSets > x.m.bSets ? ' winner' : '') + '"><span class="pnum">' + esc(x.m.aNumber) + '</span>' + esc(x.m.aName) + '</span>';
+      } },
+    { key: 'sets', label: '局數', cls: 'scoreCell', value: function (x) { return x.m.aSets + ' : ' + x.m.bSets; } },
+    { key: 'playerB', label: '選手 B', value: function (x) {
+        return '<span class="playerTag' + (x.m.bSets > x.m.aSets ? ' winner' : '') + '"><span class="pnum">' + esc(x.m.bNumber) + '</span>' + esc(x.m.bName) + '</span>';
+      } },
+    { key: 'games', label: '各局比分', value: function (x) { return esc(x.m.gamesText || '—'); } },
+    { key: 'points', label: '積分', value: function (x) { return pointsFor(x.m.aSets, x.m.bSets) + ' : ' + pointsFor(x.m.bSets, x.m.aSets); } },
+    { key: 'note', label: '備註', value: function (x) { return esc(x.m.note || '—'); } }
+  ];
+  renderColToggles('matchColToggles', 'matches', matchCols);
+  var matchVisible = matchCols.filter(function (c) { return colVisible('matches', c.key); });
+  document.getElementById('matchHead').innerHTML = matchVisible.map(function (c) {
+    return '<th>' + c.label + '</th>';
+  }).join('') + '<th></th>';
   var matchBody = document.getElementById('matchBody');
   if (!matches.length) {
-    matchBody.innerHTML = '<tr><td colspan="9" class="empty">還沒有比賽紀錄</td></tr>';
+    matchBody.innerHTML = '<tr><td colspan="' + (matchVisible.length + 1) + '" class="empty">還沒有比賽紀錄</td></tr>';
   } else {
     matchBody.innerHTML = matches.map(function (x) {
-      var m = x.m;
-      var aWin = m.aSets > m.bSets, bWin = m.bSets > m.aSets;
-      var time = '';
-      try { time = new Date(m.time).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
-      var pts = pointsFor(m.aSets, m.bSets) + ' : ' + pointsFor(m.bSets, m.aSets);
-      return '<tr>'
-        + '<td class="seqCell" data-label="場次">第 ' + x.seq + ' 場</td>'
-        + '<td data-label="時間">' + esc(time) + '</td>'
-        + '<td data-label="選手 A"><span class="playerTag' + (aWin ? ' winner' : '') + '"><span class="pnum">' + esc(m.aNumber) + '</span>' + esc(m.aName) + '</span></td>'
-        + '<td class="scoreCell" data-label="局數">' + m.aSets + ' : ' + m.bSets + '</td>'
-        + '<td data-label="選手 B"><span class="playerTag' + (bWin ? ' winner' : '') + '"><span class="pnum">' + esc(m.bNumber) + '</span>' + esc(m.bName) + '</span></td>'
-        + '<td data-label="各局比分">' + esc(m.gamesText || '—') + '</td>'
-        + '<td data-label="積分">' + pts + '</td>'
-        + '<td data-label="備註">' + esc(m.note || '—') + '</td>'
-        + '<td data-label=""><button class="danger" onclick="deleteMatch(\'' + esc(m.id) + '\')">刪除</button></td>'
-        + '</tr>';
+      return '<tr>' + matchVisible.map(function (c) {
+        return '<td' + (c.cls ? ' class="' + c.cls + '"' : '') + ' data-label="' + c.label + '">' + c.value(x) + '</td>';
+      }).join('')
+        + '<td data-label=""><button class="danger" onclick="deleteMatch(\'' + esc(x.m.id) + '\')">刪除</button></td></tr>';
     }).join('');
   }
 }
