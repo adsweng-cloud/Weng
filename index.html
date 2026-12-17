@@ -731,6 +731,7 @@ function computeStats() {
 
 function rankCompare(x, y) {
   return y.points - x.points
+    || (y.played > 0) - (x.played > 0)
     || y.wins - x.wins
     || (y.setsWon - y.setsLost) - (x.setsWon - x.setsLost)
     || (y.scored - y.conceded) - (x.scored - x.conceded)
@@ -909,7 +910,7 @@ function render() {
   })
     .sort(function (x, y) {
       var xr = x.played ? x.wins / x.played : 0, yr = y.played ? y.wins / y.played : 0;
-      return y.beaten - x.beaten || y.wins - x.wins || yr - xr
+      return y.beaten - x.beaten || y.wins - x.wins || (y.played > 0) - (x.played > 0) || yr - xr
         || x.number.localeCompare(y.number, 'zh-Hant', { numeric: true });
     }).slice(0, 20);
   var beatenBody = document.getElementById('beatenBody');
