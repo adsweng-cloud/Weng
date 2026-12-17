@@ -40,7 +40,7 @@
   @keyframes twinkle { from { opacity: .35; transform: scale(.8); } to { opacity: 1; transform: scale(1.15); } }
   main { max-width: 900px; margin: 0 auto; padding: 14px 14px 34px; }
   section {
-    background: linear-gradient(160deg, rgba(255,255,255,.22), rgba(20,120,130,.45)); border: 1px solid rgba(255,233,184,.9);
+    background: linear-gradient(160deg, rgba(49,46,129,.78), rgba(30,58,138,.72)); border: 1px solid rgba(255,233,184,.9);
     border-radius: 18px; padding: 18px; margin-bottom: 16px;
     box-shadow: 0 12px 32px rgba(6,60,80,.35), inset 0 1px 0 rgba(255,255,255,.35);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -73,7 +73,7 @@
   .msg.err { color: #ffb3ab; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { padding: 8px 6px; border-bottom: 1px solid rgba(246,196,83,.22); text-align: center; white-space: nowrap; }
-  th { background: linear-gradient(180deg, #2fbf82, #159a68); color: #ffffff; }
+  th { background: linear-gradient(180deg, #7c3aed, #5b21b6); color: #ffffff; }
   tbody tr:nth-child(even) td { background: rgba(255,255,255,.08); }
   tbody tr:nth-child(1) td { background: rgba(255,209,102,.28); }
   td.name, th.name { text-align: left; }
@@ -102,6 +102,22 @@
   .gameRow { display: flex; gap: 8px; align-items: end; margin-top: 8px; }
   .gameRow .glabel { width: 52px; font-size: 14px; color: #ffe9b8; padding-bottom: 12px; }
   .colon { font-weight: bold; padding-bottom: 12px; color: #ffd98a; }
+  .playerGrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 8px; }
+  .playerGrid .playerTag { text-align: center; padding: 6px 4px; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 640px) { .playerGrid { grid-template-columns: repeat(3, 1fr); } }
+  .vsLayout { display: flex; gap: 12px; align-items: start; }
+  .vsLayout .vsPlayer { flex: 1 1 0; min-width: 0; }
+  .vsLayout .vsScore { flex: 1.4 1 0; min-width: 0; background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,233,184,.5); border-radius: 14px; padding: 10px 12px; }
+  .vsScore .modeTabs { margin-top: 0; justify-content: center; }
+  .vsScore .gameRow { justify-content: center; }
+  @media (max-width: 640px) { .vsLayout { flex-direction: column; } .vsLayout .vsPlayer, .vsLayout .vsScore { width: 100%; } }
+  #lockOverlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, #1e3a8a, #14532d); padding: 20px; }
+  #lockOverlay .lockCard { background: rgba(255,248,231,.97); color: #274156; border-radius: 18px;
+    padding: 28px 24px; max-width: 340px; width: 100%; text-align: center; box-shadow: 0 16px 40px rgba(0,0,0,.4); }
+  #lockOverlay h2 { color: #b45309; text-shadow: none; }
+  #lockOverlay h2::before { content: ""; }
   .colToggles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 2px; font-size: 13px; }
   .colToggles .ctLabel { color: #ffe9b8; margin-right: 2px; }
   .colToggles label { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 4px 10px;
@@ -183,6 +199,19 @@
 </style>
 </head>
 <body>
+<div id="lockOverlay">
+  <div class="lockCard">
+    <h2>🎄 比賽計分</h2>
+    <p>請輸入密碼進入</p>
+    <input id="lockPassword" type="password" placeholder="密碼" autocomplete="current-password"
+      onkeydown="if(event.key==='Enter')unlockSite()">
+    <label style="display:flex;gap:6px;justify-content:center;align-items:center;margin:12px 0;color:#274156">
+      <input id="lockRemember" type="checkbox" style="width:auto"> 記住這台裝置
+    </label>
+    <button onclick="unlockSite()" style="width:100%">進入</button>
+    <div class="msg err" id="lockMsg" style="color:#c0392b"></div>
+  </div>
+</div>
 <canvas id="snow"></canvas>
 <header><div class="garland"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 <h1>🎄 比賽計分 ✨</h1><div class="subtitle">聖 誕 魔 法 盃 ・ 三 戰 兩 勝</div>
@@ -203,20 +232,19 @@
     <textarea id="batchPlayers" rows="5" placeholder="1 王小明&#10;2 李小華&#10;陳大文" style="width:100%;padding:10px;border:1px solid rgba(246,196,83,.55);border-radius:10px;font-size:16px;background:rgba(255,253,245,.96);color:#263238"></textarea>
     <div class="row" style="margin-top:8px"><button id="batchAddBtn" onclick="addPlayersBatch()">批次新增</button></div>
     <div class="msg" id="batchMsg"></div>
+    <h2 style="margin-top:18px">所有選手</h2>
+    <div class="playerGrid" id="playerGrid"></div>
   </section>
 
   <section>
     <h2>2. 記錄比賽結果</h2>
-    <div class="row">
-      <div class="field"><label>選手 A</label><select id="playerA"></select></div>
-      <div class="field"><label>選手 B</label><select id="playerB"></select></div>
-    </div>
-
+    <div class="vsLayout">
+      <div class="vsPlayer"><label>選手 A</label><select id="playerA"></select></div>
+      <div class="vsScore">
     <div class="modeTabs">
       <button id="tabGames" class="active" onclick="setMode('games')">逐局填比分</button>
       <button id="tabSets" onclick="setMode('sets')">只填局數（2:0 / 2:1）</button>
     </div>
-
     <div id="gamesBox">
       <div class="gameRow">
         <div class="glabel">第 1 局</div>
@@ -238,7 +266,6 @@
       </div>
       <div class="hint">前兩局 2:0 就不用填第 3 局；打到 1:1 才填第 3 局。</div>
     </div>
-
     <div id="setsBox" style="display:none">
       <div class="row">
         <div class="field small"><label>A 勝局</label>
@@ -247,6 +274,9 @@
         <div class="field small"><label>B 勝局</label>
           <select id="setsB"><option>0</option><option>1</option><option>2</option></select></div>
       </div>
+    </div>
+      </div>
+      <div class="vsPlayer"><label>選手 B</label><select id="playerB"></select></div>
     </div>
 
     <div class="row" style="margin-top:10px">
@@ -571,6 +601,35 @@
   }
   requestAnimationFrame(tick);
 })();
+
+// 密碼鎖（擋不知情人士隨手進入；密碼只存雜湊值）
+var LOCK_HASH = '1991aa2c5775f9be8a1cef5e8a9d9066a0855173d82e00177396b8f86dd42e99';
+function lockCheck() {
+  try {
+    if (localStorage.getItem('scoring-unlocked') === LOCK_HASH ||
+        sessionStorage.getItem('scoring-unlocked') === LOCK_HASH) {
+      document.getElementById('lockOverlay').style.display = 'none';
+    }
+  } catch (e) {}
+}
+function unlockSite() {
+  var pw = document.getElementById('lockPassword').value;
+  crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw)).then(function (buf) {
+    var hex = Array.prototype.map.call(new Uint8Array(buf), function (b) {
+      return ('0' + b.toString(16)).slice(-2);
+    }).join('');
+    if (hex === LOCK_HASH) {
+      try {
+        if (document.getElementById('lockRemember').checked) localStorage.setItem('scoring-unlocked', LOCK_HASH);
+        else sessionStorage.setItem('scoring-unlocked', LOCK_HASH);
+      } catch (e) {}
+      document.getElementById('lockOverlay').style.display = 'none';
+    } else {
+      document.getElementById('lockMsg').textContent = '密碼不對，再試一次';
+    }
+  });
+}
+lockCheck();
 
 var state = { players: [], matches: [], settings: { win20: 3, loss20: 0, win21: 2, loss21: 1 } };
 var mode = 'games';
@@ -907,6 +966,15 @@ function render() {
   if (leftSel && !leftSel.dataset.ready) {
     leftSel.dataset.ready = '1';
     try { var savedLeft = localStorage.getItem('scoring-left-column'); if (savedLeft) leftSel.value = savedLeft; } catch (e) {}
+  }
+
+  var grid = document.getElementById('playerGrid');
+  if (grid) {
+    grid.innerHTML = state.players.length
+      ? state.players.map(function (pl) {
+          return '<span class="playerTag"><span class="pnum">' + esc(pl.number) + '</span>' + esc(pl.name) + '</span>';
+        }).join('')
+      : '<div class="empty">還沒有選手</div>';
   }
 
   // 積分規則欄位（使用者正在編輯時不覆蓋）
