@@ -1131,7 +1131,8 @@ function render() {
     tbody.innerHTML = stats.map(function (st) {
       return '<tr>' + orderedColumns.map(function (c) {
         var cls = chosenCls(c);
-        return '<td' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + ' data-label="' + c.label + '">' + c.value(st) + '</td>';
+        var mark = c.key === leftKey ? '⭐ ' : c.key === leftKey2 ? '🔹 ' : c.key === leftKey3 ? '🔸 ' : '';
+        return '<td' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + ' data-label="' + mark + c.label + '">' + c.value(st) + '</td>';
       }).join('')
         + '<td data-label=""><button class="danger" onclick="deletePlayer(\'' + esc(st.number) + '\')">刪除</button></td></tr>';
     }).join('');
