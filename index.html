@@ -225,6 +225,7 @@
       <div class="field"><label>切換比賽</label><select id="competitionSel" onchange="switchCompetition(this.value)"></select></div>
       <button onclick="createCompetition()">＋ 新增比賽</button>
       <button onclick="renameCompetition()">改名</button>
+      <button class="danger" onclick="deleteCompetition()">刪除比賽</button>
     </div>
     <div class="hint">每場比賽的選手與紀錄各自獨立；切換回去就能看舊比賽的排名與紀錄。</div>
     <div class="msg" id="compMsg"></div>
@@ -531,7 +532,12 @@
       var data = load();
       data.settings = { win20: Number(s.win20), loss20: Number(s.loss20), win21: Number(s.win21), loss21: Number(s.loss21) };
       save(data); return data;
-    }
+    },
+    // 以下三個在正式模式由 makeRunner 依名稱轉送到 Apps Script API；
+    // 展示模式（無 API_URL）不支援多比賽，給明確訊息而不是無反應。
+    createCompetition: function () { throw new Error('展示模式不支援新增比賽'); },
+    renameCompetition: function () { throw new Error('展示模式不支援比賽改名'); },
+    deleteCompetition: function () { throw new Error('展示模式不支援刪除比賽'); }
   };
 
   function makeRunner() {
@@ -798,6 +804,17 @@ function renameCompetition() {
   if (!name || !name.trim()) return;
   callServer('renameCompetition', [state.currentCompetition, name.trim()], 'compMsg', '已改名', null);
 }
+function deleteCompetition() {
+  var current = (state.competitions || []).filter(function (c) { return c.id === state.currentCompetition; })[0];
+  var name = current ? current.name : '目前比賽';
+  if ((state.competitions || []).length <= 1) { setMsg('compMsg', '只剩一個比賽，不能刪除', false); return; }
+  if (state.players.length || state.matches.length) {
+    setMsg('compMsg', '「' + name + '」裡有 ' + state.players.length + ' 位選手、' + state.matches.length + ' 場紀錄，為避免誤刪不能直接刪除比賽', false);
+    return;
+  }
+  if (!confirm('確定要刪除空比賽「' + name + '」嗎？')) return;
+  callServer('deleteCompetition', [state.currentCompetition], 'compMsg', '已刪除比賽「' + name + '」', null);
+}
 
 function val(id) { return document.getElementById(id).value.trim(); }
 
@@ -940,7 +957,8 @@ function exportMatchesExcel() {
   var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = '比賽紀錄.xls';
+  var comp = (state.competitions || []).filter(function (c) { return c.id === state.currentCompetition; })[0];
+  a.download = (comp ? comp.name.replace(/[\\/:*?\"<>|]/g, '_') + '-' : '') + '比賽紀錄.xls';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

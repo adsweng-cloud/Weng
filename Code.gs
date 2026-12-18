@@ -42,7 +42,8 @@ function doPost(e) {
       deleteMatch: function () { return deleteMatch(args[0], args[1]); },
       saveSettings: function () { return saveSettings(args[0], args[1]); },
       createCompetition: function () { return createCompetition(args[0]); },
-      renameCompetition: function () { return renameCompetition(args[0], args[1]); }
+      renameCompetition: function () { return renameCompetition(args[0], args[1]); },
+      deleteCompetition: function () { return deleteCompetition(args[0]); }
     };
     if (!handlers[req.action]) throw new Error('未知操作：' + req.action);
     return json_({ ok: true, data: handlers[req.action]() });
@@ -128,6 +129,9 @@ function createCompetition(name) {
   lock.waitLock(10000);
   try {
     var list = getCompetitions_();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].name === name) throw new Error('已經有「' + name + '」這個比賽了，請換一個名稱');
+    }
     var id = 'c' + Date.now().toString(36);
     list.push({ id: id, name: name });
     PropertiesService.getScriptProperties().setProperty('competitions', JSON.stringify(list));
@@ -142,11 +146,38 @@ function renameCompetition(compId, name) {
   lock.waitLock(10000);
   try {
     var list = getCompetitions_();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id !== compId && list[i].name === name) {
+        throw new Error('已經有「' + name + '」這個比賽了，請換一個名稱');
+      }
+    }
     var found = false;
     list.forEach(function (c) { if (c.id === compId) { c.name = name; found = true; } });
     if (!found) throw new Error('找不到這個比賽');
     PropertiesService.getScriptProperties().setProperty('competitions', JSON.stringify(list));
     return getData(compId);
+  } finally { lock.releaseLock(); }
+}
+
+/** 刪除比賽：只允許刪除沒有選手、沒有紀錄的空比賽，避免誤刪紀錄 */
+function deleteCompetition(compId) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var list = getCompetitions_();
+    if (list.length <= 1) throw new Error('只剩一個比賽，不能刪除');
+    var target = null;
+    list.forEach(function (c) { if (c.id === compId) target = c; });
+    if (!target) throw new Error('找不到這個比賽');
+    var players = readPlayers_(compId);
+    var matches = readMatches_(compId);
+    if (players.length || matches.length) {
+      throw new Error('「' + target.name + '」裡有 ' + players.length + ' 位選手、' + matches.length +
+        ' 場紀錄，為避免誤刪不能直接刪除比賽');
+    }
+    list = list.filter(function (c) { return c.id !== compId; });
+    PropertiesService.getScriptProperties().setProperty('competitions', JSON.stringify(list));
+    return getData(list[0].id);
   } finally { lock.releaseLock(); }
 }
 
