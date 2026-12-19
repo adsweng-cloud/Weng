@@ -574,7 +574,7 @@
         var request = fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: name, args: args })
+          body: JSON.stringify({ action: name, args: args, auth: window.__scoringPw || '' })
         });
         request
           .then(function (res) { return res.json(); })
@@ -633,14 +633,54 @@
   requestAnimationFrame(tick);
 })();
 
-// 密碼鎖（擋不知情人士隨手進入；密碼只存雜湊值）
+// 密碼鎖：管理密碼可輸入更動；查閱密碼只能觀看選手名單、積分排名、比賽紀錄
 var LOCK_HASH = '1991aa2c5775f9be8a1cef5e8a9d9066a0855173d82e00177396b8f86dd42e99';
+var VIEW_HASH = '1dc95432dc93ac48acaa2a34927796a5f8a7f18ed9fdcef6291031d260b8d25d';
+var userRole = '';
+function isViewer() { return userRole === 'viewer'; }
+function applyRole() {
+  if (!isViewer()) return;
+  // 目前比賽：只能切換，不能新增/改名/刪除
+  ['createCompetition()', 'renameCompetition()', 'deleteCompetition()'].forEach(function (fn) {
+    var btn = document.querySelector('button[onclick="' + fn + '"]');
+    if (btn) btn.style.display = 'none';
+  });
+  // 新增選手區：只留「所有選手」名單
+  var sections = document.querySelectorAll('main > section');
+  if (sections[1]) {
+    var keep = false;
+    Array.prototype.forEach.call(sections[1].children, function (el) {
+      if (el.tagName === 'H2' && el.textContent.indexOf('所有選手') >= 0) keep = true;
+      if (!keep || el.classList.contains('row')) el.style.display = 'none';
+    });
+  }
+  // 記錄比賽結果整區隱藏
+  if (sections[2]) sections[2].style.display = 'none';
+  // 積分規則與匯出按鈕隱藏
+  var settingsRow = document.querySelector('.settingsRow');
+  if (settingsRow) {
+    if (settingsRow.previousElementSibling) settingsRow.previousElementSibling.style.display = 'none';
+    settingsRow.style.display = 'none';
+    if (settingsRow.nextElementSibling) settingsRow.nextElementSibling.style.display = 'none';
+  }
+  ['exportPlayersExcel()', 'exportStatsExcel()', 'exportMatchesExcel()'].forEach(function (fn) {
+    var btn = document.querySelector('button[onclick="' + fn + '"]');
+    if (btn && btn.parentElement) btn.parentElement.style.display = 'none';
+  });
+}
+function enterSite(role, pw) {
+  userRole = role;
+  window.__scoringPw = pw;
+  document.getElementById('lockOverlay').style.display = 'none';
+  applyRole();
+  loadData();
+}
 function lockCheck() {
   try {
-    if (localStorage.getItem('scoring-unlocked') === LOCK_HASH ||
-        sessionStorage.getItem('scoring-unlocked') === LOCK_HASH) {
-      document.getElementById('lockOverlay').style.display = 'none';
-    }
+    var store = localStorage.getItem('scoring-pw') ? localStorage : sessionStorage;
+    var pw = store.getItem('scoring-pw') || '';
+    var role = store.getItem('scoring-role') || '';
+    if (pw && (role === 'admin' || role === 'viewer')) enterSite(role, pw);
   } catch (e) {}
 }
 function unlockSite() {
@@ -649,18 +689,19 @@ function unlockSite() {
     var hex = Array.prototype.map.call(new Uint8Array(buf), function (b) {
       return ('0' + b.toString(16)).slice(-2);
     }).join('');
-    if (hex === LOCK_HASH) {
+    var role = hex === LOCK_HASH ? 'admin' : hex === VIEW_HASH ? 'viewer' : '';
+    if (role) {
       try {
-        if (document.getElementById('lockRemember').checked) localStorage.setItem('scoring-unlocked', LOCK_HASH);
-        else sessionStorage.setItem('scoring-unlocked', LOCK_HASH);
+        var store = document.getElementById('lockRemember').checked ? localStorage : sessionStorage;
+        store.setItem('scoring-pw', pw);
+        store.setItem('scoring-role', role);
       } catch (e) {}
-      document.getElementById('lockOverlay').style.display = 'none';
+      enterSite(role, pw);
     } else {
       document.getElementById('lockMsg').textContent = '密碼不對，再試一次';
     }
   });
 }
-lockCheck();
 
 var state = { players: [], matches: [], settings: { win20: 3, loss20: 0, win21: 2, loss21: 1 }, competitions: [], currentCompetition: '' };
 var mode = 'games';
@@ -686,7 +727,8 @@ function setMode(m) {
 }
 
 function callServer(fnName, args, msgId, okText, btnId, onSuccess) {
-  var scoped = ['addPlayer','addPlayers','deletePlayer','addMatch','addMatches','deleteMatch','saveSettings'];
+  if (isViewer() && fnName !== 'getData') { alert('查閱密碼只能觀看，不能輸入或更動資料'); return; }
+  var scoped = ['addPlayer','addPlayers','deletePlayer','addMatch','addMatches','deleteMatch','saveSettings','setMatchCounted','setPlayerCounted'];
   if (scoped.indexOf(fnName) >= 0) args = args.concat([state.currentCompetition || '']);
   var btn = btnId ? document.getElementById(btnId) : null;
   if (btn) btn.disabled = true;
@@ -1242,7 +1284,7 @@ function render() {
     var cls = chosenCls(c);
     var mark = c.key === leftKey ? '⭐ ' : c.key === leftKey2 ? '🔹 ' : c.key === leftKey3 ? '🔸 ' : '';
     return '<th' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + '>' + mark + c.label + '</th>';
-  }).join('') + '<th>列入計算</th>';
+  }).join('') + (isViewer() ? '' : '<th>列入計算</th>');
 
   var tbody = document.getElementById('statsBody');
   if (!stats.length) {
@@ -1254,10 +1296,10 @@ function render() {
         var mark = c.key === leftKey ? '⭐ ' : c.key === leftKey2 ? '🔹 ' : c.key === leftKey3 ? '🔸 ' : '';
         return '<td' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + ' data-label="' + mark + c.label + '">' + c.value(st) + '</td>';
       }).join('')
-        + '<td data-label="列入計算"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">'
+        + (isViewer() ? '' : '<td data-label="列入計算"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">'
         + '<input type="checkbox"' + (st.counted ? ' checked' : '') + ' onchange="togglePlayerCounted(\'' + esc(st.number) + '\', this.checked)" style="width:20px;height:20px">'
         + (st.counted ? '列入' : '不列入') + '</label>'
-        + ' <button class="danger" style="padding:4px 10px;font-size:.85em" onclick="deletePlayer(\'' + esc(st.number) + '\')">刪除</button></td></tr>';
+        + ' <button class="danger" style="padding:4px 10px;font-size:.85em" onclick="deletePlayer(\'' + esc(st.number) + '\')">刪除</button></td>') + '</tr>';
     }).join('');
   }
 
@@ -1288,7 +1330,7 @@ function render() {
   var matchVisible = matchCols.filter(function (c) { return colVisible('matches', c.key); });
   document.getElementById('matchHead').innerHTML = matchVisible.map(function (c) {
     return '<th>' + c.label + '</th>';
-  }).join('') + '<th>列入計算</th>';
+  }).join('') + (isViewer() ? '' : '<th>列入計算</th>');
   var matchBody = document.getElementById('matchBody');
   if (!matches.length) {
     matchBody.innerHTML = '<tr><td colspan="' + (matchVisible.length + 1) + '" class="empty">還沒有比賽紀錄</td></tr>';
@@ -1298,20 +1340,26 @@ function render() {
       return '<tr' + (counted ? '' : ' style="opacity:.55"') + '>' + matchVisible.map(function (c) {
         return '<td' + (c.cls ? ' class="' + c.cls + '"' : '') + ' data-label="' + c.label + '">' + c.value(x) + '</td>';
       }).join('')
-        + '<td data-label="列入計算"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">'
+        + (isViewer() ? '' : '<td data-label="列入計算"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">'
         + '<input type="checkbox"' + (counted ? ' checked' : '') + ' onchange="toggleMatchCounted(\'' + esc(x.m.id) + '\', this.checked)" style="width:20px;height:20px">'
         + (counted ? '列入' : '不列入') + '</label>'
-        + ' <button class="danger" style="padding:4px 10px;font-size:.85em" onclick="deleteMatch(\'' + esc(x.m.id) + '\')">刪除</button></td></tr>';
+        + ' <button class="danger" style="padding:4px 10px;font-size:.85em" onclick="deleteMatch(\'' + esc(x.m.id) + '\')">刪除</button></td>') + '</tr>';
     }).join('');
   }
 }
 
-var savedComp = '';
-try { savedComp = localStorage.getItem('scoring-competition') || ''; } catch (e) {}
-google.script.run
-  .withSuccessHandler(function (data) { state = data; render(); })
-  .withFailureHandler(function (err) { alert('載入失敗：' + (err.message || err)); })
-  .getData(savedComp);
+var dataLoaded = false;
+function loadData() {
+  if (dataLoaded) return;
+  dataLoaded = true;
+  var savedComp = '';
+  try { savedComp = localStorage.getItem('scoring-competition') || ''; } catch (e) {}
+  google.script.run
+    .withSuccessHandler(function (data) { state = data; render(); })
+    .withFailureHandler(function (err) { dataLoaded = false; alert('載入失敗：' + (err.message || err)); })
+    .getData(savedComp);
+}
+lockCheck();
 </script>
 </body>
 </html>

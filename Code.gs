@@ -15,6 +15,23 @@ var PLAYER_HEADERS = ['選手號碼', '姓名', '建立時間', '所屬比賽', 
 var MATCH_HEADERS = ['比賽編號', '時間', '選手A號碼', '選手A姓名', '選手B號碼', '選手B姓名',
   'A總得分', 'B總得分', '勝者號碼', '勝者姓名', '備註', 'A勝局', 'B勝局', '各局比分', '場次序號', '所屬比賽', '列入計算'];
 var DEFAULT_SETTINGS = { win20: 3, loss20: 0, win21: 2, loss21: 1 };
+var ADMIN_HASH = '1991aa2c5775f9be8a1cef5e8a9d9066a0855173d82e00177396b8f86dd42e99';
+var VIEW_HASH = '1dc95432dc93ac48acaa2a34927796a5f8a7f18ed9fdcef6291031d260b8d25d';
+
+function sha256Hex_(text) {
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text || ''), Utilities.Charset.UTF_8);
+  return digest.map(function (b) {
+    var v = b < 0 ? b + 256 : b;
+    return ('0' + v.toString(16)).slice(-2);
+  }).join('');
+}
+
+function roleOf_(auth) {
+  var h = sha256Hex_(auth);
+  if (h === ADMIN_HASH) return 'admin';
+  if (h === VIEW_HASH) return 'viewer';
+  return '';
+}
 
 /**
  * API 入口：GitHub Pages 前端透過這裡讀寫 Google 試算表。
@@ -23,6 +40,7 @@ var DEFAULT_SETTINGS = { win20: 3, loss20: 0, win21: 2, loss21: 1 };
 function doGet(e) {
   ensureSheets_();
   if (e && e.parameter && e.parameter.action === 'getData') {
+    if (!roleOf_(e.parameter.auth)) return json_({ ok: false, error: '密碼不對' });
     return json_({ ok: true, data: getData() });
   }
   return ContentService.createTextOutput('比賽計分 API 運作中。前端請開 GitHub Pages 網址。');
@@ -43,9 +61,14 @@ function doPost(e) {
       saveSettings: function () { return saveSettings(args[0], args[1]); },
       createCompetition: function () { return createCompetition(args[0]); },
       renameCompetition: function () { return renameCompetition(args[0], args[1]); },
-      deleteCompetition: function () { return deleteCompetition(args[0]); }
+      deleteCompetition: function () { return deleteCompetition(args[0]); },
+      setMatchCounted: function () { return setMatchCounted(args[0], args[1], args[2]); },
+      setPlayerCounted: function () { return setPlayerCounted(args[0], args[1], args[2]); }
     };
     if (!handlers[req.action]) throw new Error('未知操作：' + req.action);
+    var role = roleOf_(req.auth);
+    if (!role) throw new Error('密碼不對，請重新整理後再輸入密碼');
+    if (req.action !== 'getData' && role !== 'admin') throw new Error('查閱密碼只能觀看，不能輸入或更動資料');
     return json_({ ok: true, data: handlers[req.action]() });
   } catch (err) {
     return json_({ ok: false, error: err.message || String(err) });
