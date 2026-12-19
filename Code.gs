@@ -13,7 +13,7 @@ var PLAYER_SHEET = '選手';
 var MATCH_SHEET = '比賽紀錄';
 var PLAYER_HEADERS = ['選手號碼', '姓名', '建立時間', '所屬比賽'];
 var MATCH_HEADERS = ['比賽編號', '時間', '選手A號碼', '選手A姓名', '選手B號碼', '選手B姓名',
-  'A總得分', 'B總得分', '勝者號碼', '勝者姓名', '備註', 'A勝局', 'B勝局', '各局比分', '場次序號', '所屬比賽'];
+  'A總得分', 'B總得分', '勝者號碼', '勝者姓名', '備註', 'A勝局', 'B勝局', '各局比分', '場次序號', '所屬比賽', '列入計算'];
 var DEFAULT_SETTINGS = { win20: 3, loss20: 0, win21: 2, loss21: 1 };
 
 /**
@@ -265,7 +265,8 @@ function readMatches_(compId) {
       note: String(row[10] || ''),
       aSets: aSets,
       bSets: bSets,
-      gamesText: String(row[13] || '')
+      gamesText: String(row[13] || ''),
+      counted: !(row[16] === false || String(row[16]).trim().toUpperCase() === 'FALSE' || String(row[16]).trim() === '否')
     });
   }
   result.reverse(); // 最新在最上面
@@ -506,6 +507,23 @@ function addMatches(list, compId) {
 }
 
 /** 刪除一場比賽（填錯時用） */
+function setMatchCounted(id, counted, compId) {
+  compId = resolveComp_(compId);
+  id = String(id || '').trim();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sheet = ensureSheets_().matches;
+    var values = sheet.getDataRange().getValues();
+    for (var r = values.length - 1; r >= 1; r--) {
+      if (String(values[r][0]) === id) sheet.getRange(r + 1, 17).setValue(counted ? '是' : '否');
+    }
+    return getData(compId);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function deleteMatch(id, compId) {
   compId = resolveComp_(compId);
   id = String(id || '').trim();
