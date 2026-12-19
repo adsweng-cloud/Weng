@@ -640,11 +640,9 @@ var userRole = '';
 function isViewer() { return userRole === 'viewer'; }
 function applyRole() {
   if (!isViewer()) return;
-  // 目前比賽：只能切換，不能新增/改名/刪除
-  ['createCompetition()', 'renameCompetition()', 'deleteCompetition()'].forEach(function (fn) {
-    var btn = document.querySelector('button[onclick="' + fn + '"]');
-    if (btn) btn.style.display = 'none';
-  });
+  // 目前比賽：查閱者鎖定最新比賽，整區隱藏不能切換
+  var firstSection = document.querySelector('main > section');
+  if (firstSection) firstSection.style.display = 'none';
   // 新增選手區：只留「所有選手」名單
   var sections = document.querySelectorAll('main > section');
   if (sections[1]) {

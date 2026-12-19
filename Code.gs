@@ -51,7 +51,7 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents);
     var args = req.args || [];
     var handlers = {
-      getData: function () { return getData(args[0]); },
+      getData: function () { return getData(args[0], roleOf_(req.auth)); },
       addPlayer: function () { return addPlayer(args[0], args[1], args[2]); },
       addPlayers: function () { return addPlayers(args[0], args[1]); },
       deletePlayer: function () { return deletePlayer(args[0], args[1]); },
@@ -298,10 +298,12 @@ function readMatches_(compId) {
 }
 
 /** 網頁載入時一次拿全部資料 */
-function getData(compId) {
+function getData(compId, role) {
+  var comps = getCompetitions_();
+  if (role === 'viewer') compId = comps[comps.length - 1].id; // 查閱者只能看最新比賽
   compId = resolveComp_(compId);
   return {
-    competitions: getCompetitions_(),
+    competitions: comps,
     currentCompetition: compId,
     players: readPlayers_(compId),
     matches: readMatches_(compId),
