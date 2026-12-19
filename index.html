@@ -1296,7 +1296,7 @@ function render() {
     tbody.innerHTML = '<tr><td colspan="' + (orderedColumns.length + 1) + '" class="empty">還沒有選手，先在上面新增吧</td></tr>';
   } else {
     tbody.innerHTML = stats.map(function (st) {
-      return '<tr' + (st.counted ? '' : ' style="opacity:.55"') + '>' + orderedColumns.map(function (c) {
+      return '<tr' + (st.counted ? '' : ' style="background:rgba(255,255,255,.28);color:#e8f1f8;opacity:.8"') + '>' + orderedColumns.map(function (c) {
         var cls = chosenCls(c);
         var mark = c.key === leftKey ? '⭐ ' : c.key === leftKey2 ? '🔹 ' : c.key === leftKey3 ? '🔸 ' : '';
         return '<td' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + ' data-label="' + mark + c.label + '">' + c.value(st) + '</td>';
@@ -1359,7 +1359,7 @@ function render() {
   } else {
     matchBody.innerHTML = matches.map(function (x) {
       var counted = x.m.counted !== false;
-      return '<tr' + (counted ? '' : ' style="opacity:.55"') + '>' + matchVisible.map(function (c) {
+      return '<tr' + (counted ? '' : ' style="background:rgba(255,255,255,.28);color:#e8f1f8;opacity:.8"') + '>' + matchVisible.map(function (c) {
         return '<td' + (c.cls ? ' class="' + c.cls + '"' : '') + ' data-label="' + c.label + '">' + c.value(x) + '</td>';
       }).join('')
         + (isViewer() ? '' : '<td data-label="列入計算"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">'
