@@ -993,12 +993,15 @@ function toggleColumn(section, key, show) {
   try { localStorage.setItem('scoring-column-visibility', JSON.stringify(columnVisibility)); } catch (e) {}
   render();
 }
-function renderColToggles(elId, section, cols) {
+function renderColToggles(elId, section, cols, forcedKeys) {
   var el = document.getElementById(elId);
   if (!el) return;
+  forcedKeys = forcedKeys || [];
   el.innerHTML = '<span class="ctLabel">顯示欄位：</span>' + cols.map(function (c) {
-    var on = colVisible(section, c.key);
+    var forced = forcedKeys.indexOf(c.key) >= 0;
+    var on = forced || colVisible(section, c.key);
     return '<label class="' + (on ? '' : 'off') + '"><input type="checkbox"' + (on ? ' checked' : '')
+      + (forced ? ' disabled' : '')
       + ' onchange="toggleColumn(\'' + section + '\',\'' + c.key + '\',this.checked)">' + c.label + '</label>';
   }).join('');
 }
@@ -1105,7 +1108,8 @@ function render() {
   });
 
   // 最左固定：名次、選手；接著靠左、次靠左、次次靠左，再來是其餘欄位
-  renderColToggles('statsColToggles', 'stats', columns);
+  var forcedKeys = ['rank', 'player', leftKey, leftKey2, leftKey3].filter(function (k) { return k; });
+  renderColToggles('statsColToggles', 'stats', columns, forcedKeys);
   var orderedColumns = columns.filter(function (c) { return c.fixed; })
     .concat(columns.filter(function (c) { return !c.fixed && c.key === leftKey; }))
     .concat(columns.filter(function (c) { return !c.fixed && c.key === leftKey2; }))
@@ -1113,7 +1117,7 @@ function render() {
     .concat(columns.filter(function (c) {
       return !c.fixed && c.key !== leftKey && c.key !== leftKey2 && c.key !== leftKey3;
     }))
-    .filter(function (c) { return colVisible('stats', c.key); });
+    .filter(function (c) { return forcedKeys.indexOf(c.key) >= 0 || colVisible('stats', c.key); });
   function chosenCls(c) {
     return (c.cls ? c.cls + ' ' : '') +
       (c.key === leftKey ? 'chosenCol' : c.key === leftKey2 ? 'chosenCol2' : c.key === leftKey3 ? 'chosenCol3' : '');
