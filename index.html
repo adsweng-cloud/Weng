@@ -776,13 +776,22 @@ function addMatchesBatch() {
   if (!list.length) { setMsg('batchMatchMsg', '沒有讀到比賽，請檢查格式', false); return; }
 
   var pairKey = function (x, y) { return [x, y].sort().join('|'); };
-  var seenPairs = {};
-  state.matches.forEach(function (m) { seenPairs[pairKey(m.aNumber, m.bNumber)] = true; });
+  var pairCounts = {};
+  state.matches.forEach(function (m) {
+    var k = pairKey(m.aNumber, m.bNumber);
+    pairCounts[k] = (pairCounts[k] || 0) + 1;
+  });
   var repeats = [];
   list.forEach(function (item) {
     var k = pairKey(item.a, item.b);
-    if (seenPairs[k]) repeats.push(byNumber[item.a].name + ' vs ' + byNumber[item.b].name);
-    seenPairs[k] = true;
+    if (pairCounts[k]) {
+      var roundNote = '第' + (pairCounts[k] + 1) + '輪';
+      repeats.push(byNumber[item.a].name + ' vs ' + byNumber[item.b].name + '（備註自動加「' + roundNote + '」）');
+      if ((item.note || '').indexOf(roundNote) < 0) {
+        item.note = item.note ? item.note + '（' + roundNote + '）' : roundNote;
+      }
+    }
+    pairCounts[k] = (pairCounts[k] || 0) + 1;
   });
   if (repeats.length && !confirm('以下對戰已經打過（或在這批裡重複）：\n' + repeats.join('\n') + '\n確定要輸入嗎？')) return;
 
@@ -872,7 +881,9 @@ function addMatch() {
     });
   if (previous.length) {
     var seqList = previous.map(function (x) { return '第 ' + x.seq + ' 場'; }).join('、');
-    if (!confirm('這兩位選手已經對打過 ' + previous.length + ' 場（' + seqList + '）。\n確定要再輸入一場嗎？')) return;
+    var roundNote = '第' + (previous.length + 1) + '輪';
+    if (!confirm('這兩位選手已經對打過 ' + previous.length + ' 場（' + seqList + '）。\n確定要再輸入一場嗎？備註會自動加上「' + roundNote + '」。')) return;
+    if (note.indexOf(roundNote) < 0) note = note ? note + '（' + roundNote + '）' : roundNote;
   }
 
   callServer('addMatch', [a, b, result, note, seq], 'matchMsg', '已記錄這一場', 'addMatchBtn', function () {
