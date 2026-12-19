@@ -253,7 +253,7 @@
   <section>
     <h2>2. 記錄比賽結果</h2>
     <div class="vsLayout">
-      <div class="vsPlayer"><label>選手 A</label><select id="playerA"></select></div>
+      <div class="vsPlayer"><label>選手 A</label><select id="playerA" onchange="updateRematchHint()"></select></div>
       <div class="vsScore">
     <div class="modeTabs">
       <button id="tabGames" class="active" onclick="setMode('games')">逐局填比分</button>
@@ -290,9 +290,10 @@
       </div>
     </div>
       </div>
-      <div class="vsPlayer"><label>選手 B</label><select id="playerB"></select></div>
+      <div class="vsPlayer"><label>選手 B</label><select id="playerB" onchange="updateRematchHint()"></select></div>
     </div>
 
+    <div id="rematchHint" style="display:none;margin-top:10px;padding:10px 14px;border-radius:12px;background:rgba(255,183,3,.25);border:1.5px solid #ffb703;color:#fff3cf;font-weight:700"></div>
     <div class="row" style="margin-top:10px">
       <div class="field small"><label>場次序號</label><input id="matchSeq" type="number" min="1" step="1" inputmode="numeric" placeholder="自動"></div>
       <div class="field"><label>備註（選填）</label><input id="note" placeholder="例如 第一輪"></div>
@@ -819,6 +820,23 @@ function deleteCompetition() {
 
 function val(id) { return document.getElementById(id).value.trim(); }
 
+function updateRematchHint() {
+  var hint = document.getElementById('rematchHint');
+  if (!hint) return;
+  var a = document.getElementById('playerA').value;
+  var b = document.getElementById('playerB').value;
+  if (!a || !b || a === b) { hint.style.display = 'none'; return; }
+  var previous = state.matches
+    .map(function (m, i) { return { m: m, seq: matchSeqOf(m, i) }; })
+    .filter(function (x) {
+      return (x.m.aNumber === a && x.m.bNumber === b) || (x.m.aNumber === b && x.m.bNumber === a);
+    });
+  if (!previous.length) { hint.style.display = 'none'; return; }
+  var seqList = previous.map(function (x) { return '第 ' + x.seq + ' 場'; }).join('、');
+  hint.textContent = '⚠ 這兩位選手已經比賽過 ' + previous.length + ' 場（' + seqList + '），送出時會再請你確認是否輸入';
+  hint.style.display = 'block';
+}
+
 function addMatch() {
   var a = document.getElementById('playerA').value;
   var b = document.getElementById('playerB').value;
@@ -1023,6 +1041,7 @@ function render() {
   bSel.innerHTML = playerOptions(bVal, false);
   fSel.innerHTML = playerOptions(fVal, true);
   if (!bVal && state.players.length > 1) bSel.selectedIndex = 1;
+  updateRematchHint();
   var seqEl = document.getElementById('matchSeq');
   if (seqEl && document.activeElement !== seqEl) seqEl.value = nextMatchSeq();
 
