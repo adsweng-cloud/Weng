@@ -1057,7 +1057,7 @@ function exportMatchesExcel() {
   }
   var html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">'
     + '<tr><th>場次序號</th><th>時間</th><th>選手A號碼</th><th>選手A姓名</th><th>A勝局</th><th>B勝局</th>'
-    + '<th>選手B號碼</th><th>選手B姓名</th><th>各局比分</th><th>勝者</th><th>積分</th><th>備註</th></tr>'
+    + '<th>選手B號碼</th><th>選手B姓名</th><th>各局比分</th><th>勝者</th><th>積分</th><th>備註</th><th>列入計算</th></tr>'
     + rows.map(function (x) {
         var m = x.m;
         var time = '';
@@ -1067,7 +1067,7 @@ function exportMatchesExcel() {
           + cell(m.aSets) + cell(m.bSets) + cell(m.bNumber) + cell(m.bName)
           + cell(m.gamesText || '') + cell(winner)
           + cell(pointsFor(m.aSets, m.bSets) + ' : ' + pointsFor(m.bSets, m.aSets))
-          + cell(m.note || '') + '</tr>';
+          + cell(m.note || '') + cell(m.counted === false ? '否' : '是') + '</tr>';
       }).join('')
     + '</table></body></html>';
   var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
