@@ -11,7 +11,7 @@
 var SPREADSHEET_ID = '1BpIqR6n4KMyBa-J2j_DKtisYhVL3AddTvJttgp0YwOw'; // 比賽計分資料庫試算表
 var PLAYER_SHEET = '選手';
 var MATCH_SHEET = '比賽紀錄';
-var PLAYER_HEADERS = ['選手號碼', '姓名', '建立時間', '所屬比賽'];
+var PLAYER_HEADERS = ['選手號碼', '姓名', '建立時間', '所屬比賽', '列入排名'];
 var MATCH_HEADERS = ['比賽編號', '時間', '選手A號碼', '選手A姓名', '選手B號碼', '選手B姓名',
   'A總得分', 'B總得分', '勝者號碼', '勝者姓名', '備註', 'A勝局', 'B勝局', '各局比分', '場次序號', '所屬比賽', '列入計算'];
 var DEFAULT_SETTINGS = { win20: 3, loss20: 0, win21: 2, loss21: 1 };
@@ -221,7 +221,8 @@ function readPlayers_(compId) {
     if (rowComp !== compId) continue;
     var number = String(values[i][0]).trim();
     var name = String(values[i][1]).trim();
-    if (number && name) result.push({ number: number, name: name });
+    if (number && name) result.push({ number: number, name: name,
+      counted: !(values[i][4] === false || String(values[i][4]).trim().toUpperCase() === 'FALSE' || String(values[i][4]).trim() === '否') });
   }
   result.sort(function (a, b) {
     return a.number.localeCompare(b.number, 'zh-Hant', { numeric: true });
@@ -507,6 +508,26 @@ function addMatches(list, compId) {
 }
 
 /** 刪除一場比賽（填錯時用） */
+function setPlayerCounted(number, counted, compId) {
+  compId = resolveComp_(compId);
+  number = String(number || '').trim();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sheet = ensureSheets_().players;
+    var values = sheet.getDataRange().getValues();
+    for (var r = values.length - 1; r >= 1; r--) {
+      var rowComp = String(values[r][3] || '').trim() || DEFAULT_COMPETITION.id;
+      if (rowComp === compId && String(values[r][0]).trim() === number) {
+        sheet.getRange(r + 1, 5).setValue(counted ? '是' : '否');
+      }
+    }
+    return getData(compId);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function setMatchCounted(id, counted, compId) {
   compId = resolveComp_(compId);
   id = String(id || '').trim();

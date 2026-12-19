@@ -535,6 +535,11 @@
       data.matches.forEach(function (m) { if (m.id === id) m.counted = counted; });
       save(data); return data;
     },
+    setPlayerCounted: function (number, counted) {
+      var data = load();
+      data.players.forEach(function (pl) { if (pl.number === number) pl.counted = counted; });
+      save(data); return data;
+    },
     saveSettings: function (s) {
       var data = load();
       data.settings = { win20: Number(s.win20), loss20: Number(s.loss20), win21: Number(s.win21), loss21: Number(s.loss21) };
@@ -913,6 +918,10 @@ function toggleMatchCounted(id, counted) {
   callServer('setMatchCounted', [id, counted], null, '', null);
 }
 
+function togglePlayerCounted(number, counted) {
+  callServer('setPlayerCounted', [number, counted], null, '', null);
+}
+
 function deletePlayer(number) {
   var p = state.players.filter(function (x) { return x.number === number; })[0];
   if (!confirm('確定要刪除選手 ' + number + (p ? ' ' + p.name : '') + ' 嗎？')) return;
@@ -931,7 +940,7 @@ function pointsFor(setsWon, setsLost) {
 function computeStats() {
   var map = {};
   state.players.forEach(function (p) {
-    map[p.number] = { number: p.number, name: p.name, points: 0, played: 0, wins: 0, losses: 0,
+    map[p.number] = { number: p.number, name: p.name, counted: p.counted !== false, points: 0, played: 0, wins: 0, losses: 0,
       setsWon: 0, setsLost: 0, scored: 0, conceded: 0, beatenSet: {}, beaten: 0 };
   });
   state.matches.forEach(function (m) {
@@ -1085,7 +1094,7 @@ function render() {
 
   // 欄位定義與靠左選擇：名次依靠左 → 次靠左 → 次次靠左排列
   var columns = [
-    { key: 'rank', label: '名次', fixed: true, value: function (st) { return st.rank; } },
+    { key: 'rank', label: '名次', fixed: true, value: function (st) { return st.counted ? st.rank : '—'; } },
     { key: 'player', label: '選手', cls: 'name', fixed: true, value: function (st) {
         return '<span class="playerTag"><span class="pnum">' + esc(st.number) + '</span>' + esc(st.name) + '</span>';
       } },
@@ -1139,8 +1148,11 @@ function render() {
   }
 
   // 先算整體名次，再套用搜尋篩選
-  var ranked = computeStats().sort(chosenCompare);
-  ranked.forEach(function (st, i) { st.rank = i + 1; });
+  var allStats = computeStats().sort(chosenCompare);
+  var ranked = allStats.filter(function (st) { return st.counted; })
+    .concat(allStats.filter(function (st) { return !st.counted; }));
+  var rankCounter = 0;
+  ranked.forEach(function (st) { st.rank = st.counted ? ++rankCounter : null; });
 
   var keyword = document.getElementById('search').value.trim().toLowerCase();
   var stats = ranked.filter(function (st) {
@@ -1173,12 +1185,15 @@ function render() {
     tbody.innerHTML = '<tr><td colspan="' + (orderedColumns.length + 1) + '" class="empty">還沒有選手，先在上面新增吧</td></tr>';
   } else {
     tbody.innerHTML = stats.map(function (st) {
-      return '<tr>' + orderedColumns.map(function (c) {
+      return '<tr' + (st.counted ? '' : ' style="opacity:.55"') + '>' + orderedColumns.map(function (c) {
         var cls = chosenCls(c);
         var mark = c.key === leftKey ? '⭐ ' : c.key === leftKey2 ? '🔹 ' : c.key === leftKey3 ? '🔸 ' : '';
         return '<td' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + ' data-label="' + mark + c.label + '">' + c.value(st) + '</td>';
       }).join('')
-        + '<td data-label=""><button class="danger" onclick="deletePlayer(\'' + esc(st.number) + '\')">刪除</button></td></tr>';
+        + '<td data-label="列入計算"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">'
+        + '<input type="checkbox"' + (st.counted ? ' checked' : '') + ' onchange="togglePlayerCounted(\'' + esc(st.number) + '\', this.checked)" style="width:20px;height:20px">'
+        + (st.counted ? '列入' : '不列入') + '</label>'
+        + ' <button class="danger" style="padding:4px 10px;font-size:.85em" onclick="deletePlayer(\'' + esc(st.number) + '\')">刪除</button></td></tr>';
     }).join('');
   }
 
@@ -1209,7 +1224,7 @@ function render() {
   var matchVisible = matchCols.filter(function (c) { return colVisible('matches', c.key); });
   document.getElementById('matchHead').innerHTML = matchVisible.map(function (c) {
     return '<th>' + c.label + '</th>';
-  }).join('') + '<th></th>';
+  }).join('') + '<th>列入計算</th>';
   var matchBody = document.getElementById('matchBody');
   if (!matches.length) {
     matchBody.innerHTML = '<tr><td colspan="' + (matchVisible.length + 1) + '" class="empty">還沒有比賽紀錄</td></tr>';
