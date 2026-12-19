@@ -839,7 +839,7 @@ function addMatchesBatch() {
   list.forEach(function (item) {
     var k = pairKey(item.a, item.b);
     if (pairCounts[k]) {
-      var roundNote = '第' + (pairCounts[k] + 1) + '輪';
+      var roundNote = roundLabel(pairCounts[k] + 1);
       repeats.push(byNumber[item.a].name + ' vs ' + byNumber[item.b].name + '（備註自動加「' + roundNote + '」）');
       if ((item.note || '').indexOf(roundNote) < 0) {
         item.note = item.note ? item.note + '（' + roundNote + '）' : roundNote;
@@ -882,6 +882,11 @@ function deleteCompetition() {
 }
 
 function val(id) { return document.getElementById(id).value.trim(); }
+
+function roundLabel(n) {
+  var cn = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  return '第' + (n <= 10 ? cn[n] : n) + '輪';
+}
 
 function updateRematchHint() {
   var hint = document.getElementById('rematchHint');
@@ -935,7 +940,7 @@ function addMatch() {
     });
   if (previous.length) {
     var seqList = previous.map(function (x) { return '第 ' + x.seq + ' 場'; }).join('、');
-    var roundNote = '第' + (previous.length + 1) + '輪';
+    var roundNote = roundLabel(previous.length + 1);
     if (!confirm('這兩位選手已經對打過 ' + previous.length + ' 場（' + seqList + '）。\n確定要再輸入一場嗎？備註會自動加上「' + roundNote + '」。')) return;
     if (note.indexOf(roundNote) < 0) note = note ? note + '（' + roundNote + '）' : roundNote;
   }
@@ -1305,8 +1310,18 @@ function render() {
 
   // 比賽紀錄
   var filter = fSel.value;
-  var matches = state.matches
+  var pairRoundCounts = {};
+  var roundById = {};
+  state.matches
     .map(function (m, i) { return { m: m, seq: matchSeqOf(m, i) }; })
+    .sort(function (x, y) { return x.seq - y.seq; })
+    .forEach(function (x) {
+      var k = [x.m.aNumber, x.m.bNumber].sort().join('|');
+      pairRoundCounts[k] = (pairRoundCounts[k] || 0) + 1;
+      roundById[x.m.id] = pairRoundCounts[k];
+    });
+  var matches = state.matches
+    .map(function (m, i) { return { m: m, seq: matchSeqOf(m, i), round: roundById[m.id] || 1 }; })
     .filter(function (x) { return !filter || x.m.aNumber === filter || x.m.bNumber === filter; })
     .sort(function (x, y) { return x.seq - y.seq; });
   var matchCols = [
@@ -1324,7 +1339,14 @@ function render() {
       } },
     { key: 'games', label: '各局比分', value: function (x) { return esc(x.m.gamesText || '—'); } },
     { key: 'points', label: '積分', value: function (x) { return pointsFor(x.m.aSets, x.m.bSets) + ' : ' + pointsFor(x.m.bSets, x.m.aSets); } },
-    { key: 'note', label: '備註', value: function (x) { return esc(x.m.note || '—'); } }
+    { key: 'note', label: '備註', value: function (x) {
+        var note = x.m.note || '';
+        var badge = '';
+        if (x.round > 1 && note.indexOf('輪') < 0) {
+          badge = ' <span style="background:rgba(255,183,3,.35);border:1px solid #ffb703;border-radius:999px;padding:1px 8px;font-size:.85em;font-weight:700">' + roundLabel(x.round) + '</span>';
+        }
+        return esc(note || (badge ? '' : '—')) + badge;
+      } }
   ];
   renderColToggles('matchColToggles', 'matches', matchCols);
   var matchVisible = matchCols.filter(function (c) { return colVisible('matches', c.key); });
