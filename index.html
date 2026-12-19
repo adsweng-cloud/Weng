@@ -247,6 +247,7 @@
     <div class="row" style="margin-top:8px"><button id="batchAddBtn" onclick="addPlayersBatch()">批次新增</button></div>
     <div class="msg" id="batchMsg"></div>
     <h2 style="margin-top:18px">所有選手</h2>
+    <div class="row"><button onclick="exportPlayersExcel()">匯出選手名單 Excel</button></div>
     <div class="playerGrid" id="playerGrid"></div>
   </section>
 
@@ -363,6 +364,7 @@
         </select>
       </div>
     </div>
+    <div class="row"><button onclick="exportStatsExcel()">匯出積分排名 Excel</button></div>
     <div class="colToggles" id="statsColToggles"></div>
     <div class="tablewrap" style="margin-top:10px">
       <table>
@@ -979,6 +981,68 @@ function playerOptions(selected, includeAll) {
       + esc(p.number) + ' ' + esc(p.name) + '</option>';
   });
   return html;
+}
+
+function downloadExcel(filename, headers, rows) {
+  function cell(v) {
+    return '<td>' + String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</td>';
+  }
+  var html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">'
+    + '<tr>' + headers.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>'
+    + rows.map(function (r) { return '<tr>' + r.map(cell).join('') + '</tr>'; }).join('')
+    + '</table></body></html>';
+  var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  var comp = (state.competitions || []).filter(function (c) { return c.id === state.currentCompetition; })[0];
+  a.download = (comp ? comp.name.replace(/[\\/:*?"<>|]/g, '_') + '-' : '') + filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+}
+
+function exportPlayersExcel() {
+  downloadExcel('選手名單.xls', ['選手號碼', '姓名', '列入排名'],
+    state.players.map(function (pl) {
+      return [pl.number, pl.name, pl.counted === false ? '否' : '是'];
+    }));
+}
+
+function exportStatsExcel() {
+  var keys = ['leftColumn', 'leftColumn2', 'leftColumn3']
+    .map(function (id) { var el = document.getElementById(id); return el ? el.value : ''; })
+    .filter(function (k) { return k; });
+  var ascendingKeys = ['losses', 'setsLost', 'conceded'];
+  function sortValue(st, key) {
+    switch (key) {
+      case 'winRate': return st.played ? st.wins / st.played : 0;
+      case 'setDiff': return st.setsWon - st.setsLost;
+      case 'net': return st.scored - st.conceded;
+      default: return st[key] || 0;
+    }
+  }
+  var all = computeStats().sort(function (x, y) {
+    for (var i = 0; i < keys.length; i++) {
+      var d = sortValue(y, keys[i]) - sortValue(x, keys[i]);
+      if (ascendingKeys.indexOf(keys[i]) >= 0) d = -d;
+      if (d) return d;
+    }
+    return rankCompare(x, y);
+  });
+  var ranked = all.filter(function (st) { return st.counted; })
+    .concat(all.filter(function (st) { return !st.counted; }));
+  var rankCounter = 0;
+  downloadExcel('積分排名.xls',
+    ['名次', '選手號碼', '姓名', '積分', '擊敗積分', '出賽', '勝', '敗', '勝率', '勝局', '敗局', '局差', '得分', '失分', '淨分', '列入計算'],
+    ranked.map(function (st) {
+      return [st.counted ? ++rankCounter : '—', st.number, st.name, st.points, st.beaten,
+        st.played, st.wins, st.losses,
+        st.played ? Math.round(st.wins / st.played * 100) + '%' : '—',
+        st.setsWon, st.setsLost, st.setsWon - st.setsLost, st.scored, st.conceded,
+        st.scored - st.conceded, st.counted ? '是' : '否'];
+    }));
 }
 
 function exportMatchesExcel() {
