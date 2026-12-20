@@ -217,6 +217,7 @@
 <canvas id="snow"></canvas>
 <header><div class="garland"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 <h1>🎄 比賽計分 ✨</h1><div class="subtitle">聖 誕 魔 法 盃 ・ 三 戰 兩 勝</div>
+<div style="margin-top:8px"><span id="roleLabel" style="font-weight:700"></span> <button id="logoutBtn" onclick="logoutSite()" style="display:none;padding:4px 12px;font-size:.85em">登出／切換密碼</button></div>
 <div class="garland"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 </header>
 <main>
@@ -678,15 +679,44 @@ function enterSite(role, pw) {
   userRole = role;
   window.__scoringPw = pw;
   document.getElementById('lockOverlay').style.display = 'none';
+  var roleLabel = document.getElementById('roleLabel');
+  if (roleLabel) roleLabel.textContent = role === 'viewer' ? '👀 查閱模式' : '🔑 管理模式';
+  var logoutBtn = document.getElementById('logoutBtn');
+  if (logoutBtn) logoutBtn.style.display = '';
   applyRole();
   loadData();
+}
+function logoutSite() {
+  if (!confirm('登出並清除這台裝置記住的密碼？之後要重新輸入密碼才能進入。')) return;
+  try {
+    localStorage.removeItem('scoring-pw');
+    localStorage.removeItem('scoring-role');
+    sessionStorage.removeItem('scoring-pw');
+    sessionStorage.removeItem('scoring-role');
+  } catch (e) {}
+  location.reload();
 }
 function lockCheck() {
   try {
     var store = localStorage.getItem('scoring-pw') ? localStorage : sessionStorage;
     var pw = store.getItem('scoring-pw') || '';
     var role = store.getItem('scoring-role') || '';
-    if (pw && (role === 'admin' || role === 'viewer')) enterSite(role, pw);
+    if (pw && (role === 'admin' || role === 'viewer')) {
+      // 記住的密碼先驗證還有效（例如密碼已更換）才自動進入，失效就清掉回到密碼畫面
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw)).then(function (buf) {
+        var hex = Array.prototype.map.call(new Uint8Array(buf), function (b) {
+          return ('0' + b.toString(16)).slice(-2);
+        }).join('');
+        var actual = hex === LOCK_HASH ? 'admin' : hex === VIEW_HASH ? 'viewer' : '';
+        if (actual === role) { enterSite(role, pw); return; }
+        try {
+          localStorage.removeItem('scoring-pw');
+          localStorage.removeItem('scoring-role');
+          sessionStorage.removeItem('scoring-pw');
+          sessionStorage.removeItem('scoring-role');
+        } catch (e) {}
+      }).catch(function () { enterSite(role, pw); });
+    }
   } catch (e) {}
 }
 function unlockSite() {
