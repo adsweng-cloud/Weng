@@ -303,7 +303,7 @@ function getData(compId, role) {
   if (role === 'viewer') compId = comps[comps.length - 1].id; // 查閱者只能看最新比賽
   compId = resolveComp_(compId);
   return {
-    competitions: comps,
+    competitions: role === 'viewer' ? [comps[comps.length - 1]] : comps, // 查閱者只拿到最新比賽，不送其他屆名稱
     currentCompetition: compId,
     players: readPlayers_(compId),
     matches: readMatches_(compId),

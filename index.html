@@ -663,7 +663,15 @@ function applyRole() {
   }
   ['exportPlayersExcel()', 'exportStatsExcel()', 'exportMatchesExcel()'].forEach(function (fn) {
     var btn = document.querySelector('button[onclick="' + fn + '"]');
-    if (btn && btn.parentElement) btn.parentElement.style.display = 'none';
+    if (!btn || !btn.parentElement) return;
+    if (fn === 'exportMatchesExcel()') {
+      // 只藏匯出按鈕與匯出說明，保留「只看某位選手」篩選給查閱者用
+      btn.style.display = 'none';
+      var hint = btn.parentElement.nextElementSibling;
+      if (hint && hint.classList.contains('hint')) hint.style.display = 'none';
+    } else {
+      btn.parentElement.style.display = 'none';
+    }
   });
 }
 function enterSite(role, pw) {
@@ -1029,6 +1037,7 @@ function playerOptions(selected, includeAll) {
 }
 
 function downloadExcel(filename, headers, rows) {
+  if (isViewer()) { alert('查閱密碼只能觀看，不能下載 Excel'); return; }
   function cell(v) {
     return '<td>' + String(v == null ? '' : v)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</td>';
@@ -1091,6 +1100,7 @@ function exportStatsExcel() {
 }
 
 function exportMatchesExcel() {
+  if (isViewer()) { alert('查閱密碼只能觀看，不能下載 Excel'); return; }
   var filter = document.getElementById('filterPlayer').value;
   var rows = state.matches
     .map(function (m, i) { return { m: m, seq: matchSeqOf(m, i) }; })
