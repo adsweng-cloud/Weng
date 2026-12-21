@@ -40,8 +40,10 @@ function roleOf_(auth) {
 function doGet(e) {
   ensureSheets_();
   if (e && e.parameter && e.parameter.action === 'getData') {
-    if (!roleOf_(e.parameter.auth)) return json_({ ok: false, error: '密碼不對' });
-    return json_({ ok: true, data: getData() });
+    var role = roleOf_(e.parameter.auth);
+    if (!role) return json_({ ok: false, error: '密碼不對' });
+    // 查閱者一樣鎖定最新比賽，不能從 GET 入口繞過（getData 會依 role 處理）
+    return json_({ ok: true, data: getData(null, role) });
   }
   return ContentService.createTextOutput('比賽計分 API 運作中。前端請開 GitHub Pages 網址。');
 }
