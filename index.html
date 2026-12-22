@@ -373,7 +373,7 @@
         <tbody id="statsBody"></tbody>
       </table>
     </div>
-    <div class="hint">名次依序照「靠左欄位 → 次靠左欄位 → 次次靠左欄位」排列；都相同時再比積分、勝場、局差、淨分。擊敗積分＝打贏過的不同對手數。</div>
+    <div class="hint">名次依序照「靠左欄位 → 次靠左欄位 → 次次靠左欄位」排列；都相同且勝場一樣時，先比兩人互打紀錄（互打贏較多場者優先），再比積分、勝場、局差、淨分。擊敗積分＝打贏過的不同對手數。</div>
 
     <h2 style="margin-top:18px">積分規則</h2>
     <div class="row settingsRow">
@@ -1123,11 +1123,24 @@ function exportStatsExcel() {
       default: return st[key] || 0;
     }
   }
+  var headToHead = {};
+  state.matches.forEach(function (m) {
+    if (m.counted === false || m.aSets === m.bSets) return;
+    var winner = m.aSets > m.bSets ? m.aNumber : m.bNumber;
+    var loser = m.aSets > m.bSets ? m.bNumber : m.aNumber;
+    var k = winner + '|' + loser;
+    headToHead[k] = (headToHead[k] || 0) + 1;
+  });
   var all = computeStats().sort(function (x, y) {
     for (var i = 0; i < keys.length; i++) {
       var d = sortValue(y, keys[i]) - sortValue(x, keys[i]);
       if (ascendingKeys.indexOf(keys[i]) >= 0) d = -d;
       if (d) return d;
+    }
+    if (x.wins === y.wins) {
+      var xBeatY = headToHead[x.number + '|' + y.number] || 0;
+      var yBeatX = headToHead[y.number + '|' + x.number] || 0;
+      if (xBeatY !== yBeatX) return yBeatX - xBeatY;
     }
     return rankCompare(x, y);
   });
@@ -1302,12 +1315,27 @@ function render() {
     }
   }
   var ascendingKeys = ['losses', 'setsLost', 'conceded'];
+  // 互打紀錄：只算列入計算的場次，key 為「勝者號碼|敗者號碼」
+  var headToHead = {};
+  state.matches.forEach(function (m) {
+    if (m.counted === false || m.aSets === m.bSets) return;
+    var winner = m.aSets > m.bSets ? m.aNumber : m.bNumber;
+    var loser = m.aSets > m.bSets ? m.bNumber : m.aNumber;
+    var k = winner + '|' + loser;
+    headToHead[k] = (headToHead[k] || 0) + 1;
+  });
   function chosenCompare(x, y) {
     var keys = [leftKey, leftKey2, leftKey3].filter(function (k) { return k; });
     for (var i = 0; i < keys.length; i++) {
       var d = sortValue(y, keys[i]) - sortValue(x, keys[i]);
       if (ascendingKeys.indexOf(keys[i]) >= 0) d = -d;
       if (d) return d;
+    }
+    // 勝場相同時比互打紀錄：互打贏較多場的人名次優先
+    if (x.wins === y.wins) {
+      var xBeatY = headToHead[x.number + '|' + y.number] || 0;
+      var yBeatX = headToHead[y.number + '|' + x.number] || 0;
+      if (xBeatY !== yBeatX) return yBeatX - xBeatY;
     }
     return rankCompare(x, y);
   }
