@@ -1188,8 +1188,19 @@ function exportStatsExcel() {
 function exportMatchesExcel() {
   if (isViewer()) { alert('查閱密碼只能觀看，不能下載 Excel'); return; }
   var filter = document.getElementById('filterPlayer').value;
-  var rows = state.matches
+  // 輪次依全部紀錄計算（與畫面一致），篩選後也不會變
+  var pairRoundCounts = {};
+  var roundById = {};
+  state.matches
     .map(function (m, i) { return { m: m, seq: matchSeqOf(m, i) }; })
+    .sort(function (x, y) { return x.seq - y.seq; })
+    .forEach(function (x) {
+      var k = [x.m.aNumber, x.m.bNumber].sort().join('|');
+      pairRoundCounts[k] = (pairRoundCounts[k] || 0) + 1;
+      roundById[x.m.id] = pairRoundCounts[k];
+    });
+  var rows = state.matches
+    .map(function (m, i) { return { m: m, seq: matchSeqOf(m, i), round: roundById[m.id] || 1 }; })
     .filter(function (x) { return !filter || x.m.aNumber === filter || x.m.bNumber === filter; })
     .sort(function (x, y) { return x.seq - y.seq; });
   function cell(v) {
@@ -1208,7 +1219,14 @@ function exportMatchesExcel() {
           + cell(m.aSets) + cell(m.bSets) + cell(m.bNumber) + cell(m.bName)
           + cell(m.gamesText || '') + cell(winner)
           + cell(pointsFor(m.aSets, m.bSets) + ' : ' + pointsFor(m.bSets, m.aSets))
-          + cell(m.note || '') + cell(m.counted === false ? '否' : '是') + '</tr>';
+          + cell((function () {
+              // 備註輪次統一中文數字（與畫面一致）：舊的「第2輪」也顯示「第二輪」
+              var note = (m.note || '')
+                .replace(/[（(]?第[0-9一二三四五六七八九十]+輪[）)]?/g, '')
+                .replace(/\s+/g, ' ').trim();
+              if (x.round > 1) note = note ? note + '（' + roundLabel(x.round) + '）' : roundLabel(x.round);
+              return note;
+            })()) + cell(m.counted === false ? '否' : '是') + '</tr>';
       }).join('')
     + '</table></body></html>';
   var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
