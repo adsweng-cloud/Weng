@@ -381,7 +381,7 @@
         <tbody id="statsBody"></tbody>
       </table>
     </div>
-    <div class="hint">名次依序照「靠左欄位 → 次靠左欄位 → 次次靠左欄位」排列；都相同且勝場一樣時，先比兩人互打紀錄（互打贏較多場者優先），再比積分、勝場、局差、淨分。擊敗積分＝打贏過的不同對手數；互打＝對同勝場選手的互打勝敗。</div>
+    <div class="hint">勝場相同先比互打（1勝0敗 → 0勝1敗 → 0勝0敗，沒打過排最後）；互打也相同，再照「靠左欄位 → 次靠左欄位 → 次次靠左欄位」排列。擊敗積分＝打贏過的不同對手數；互打＝對同勝場選手的互打勝敗。</div>
 
     <h2 style="margin-top:18px">積分規則</h2>
     <div class="row settingsRow">
@@ -1158,16 +1158,16 @@ function exportStatsExcel() {
     headToHead[k] = (headToHead[k] || 0) + 1;
   });
   var all = computeStats().sort(function (x, y) {
-    for (var i = 0; i < keys.length; i++) {
-      var d = sortValue(y, keys[i]) - sortValue(x, keys[i]);
-      if (ascendingKeys.indexOf(keys[i]) >= 0) d = -d;
-      if (d) return d;
-    }
     if (x.wins === y.wins) {
       if (x.h2hWins !== y.h2hWins) return y.h2hWins - x.h2hWins;
       var xPlayed = x.h2hWins + x.h2hLosses, yPlayed = y.h2hWins + y.h2hLosses;
       if (xPlayed !== yPlayed) return yPlayed - xPlayed;
       if (x.h2hLosses !== y.h2hLosses) return x.h2hLosses - y.h2hLosses;
+    }
+    for (var i = 0; i < keys.length; i++) {
+      var d = sortValue(y, keys[i]) - sortValue(x, keys[i]);
+      if (ascendingKeys.indexOf(keys[i]) >= 0) d = -d;
+      if (d) return d;
     }
     return rankCompare(x, y);
   });
@@ -1357,20 +1357,23 @@ function render() {
     var k = winner + '|' + loser;
     headToHead[k] = (headToHead[k] || 0) + 1;
   });
+  function h2hCompare(x, y) {
+    if (x.wins !== y.wins) return 0;
+    if (x.h2hWins !== y.h2hWins) return y.h2hWins - x.h2hWins;
+    var xPlayed = x.h2hWins + x.h2hLosses, yPlayed = y.h2hWins + y.h2hLosses;
+    if (xPlayed !== yPlayed) return yPlayed - xPlayed;
+    if (x.h2hLosses !== y.h2hLosses) return x.h2hLosses - y.h2hLosses;
+    return 0;
+  }
   function chosenCompare(x, y) {
+    // 勝場相同先比互打：1勝0敗 → 0勝1敗 → 0勝0敗（沒打過排最後）
+    var h = h2hCompare(x, y);
+    if (h) return h;
     var keys = [leftKey, leftKey2, leftKey3].filter(function (k) { return k; });
     for (var i = 0; i < keys.length; i++) {
       var d = sortValue(y, keys[i]) - sortValue(x, keys[i]);
       if (ascendingKeys.indexOf(keys[i]) >= 0) d = -d;
       if (d) return d;
-    }
-    // 勝場相同時比互打紀錄：互打勝場多者優先；勝場同為 0 時，
-    // 有互打紀錄（例如 0勝1敗）排在沒打過（0勝0敗）前面
-    if (x.wins === y.wins) {
-      if (x.h2hWins !== y.h2hWins) return y.h2hWins - x.h2hWins;
-      var xPlayed = x.h2hWins + x.h2hLosses, yPlayed = y.h2hWins + y.h2hLosses;
-      if (xPlayed !== yPlayed) return yPlayed - xPlayed;
-      if (x.h2hLosses !== y.h2hLosses) return x.h2hLosses - y.h2hLosses;
     }
     return rankCompare(x, y);
   }
@@ -1457,9 +1460,11 @@ function render() {
     { key: 'games', label: '各局比分', value: function (x) { return esc(x.m.gamesText || '—'); } },
     { key: 'points', label: '積分', value: function (x) { return pointsFor(x.m.aSets, x.m.bSets) + ' : ' + pointsFor(x.m.bSets, x.m.aSets); } },
     { key: 'note', label: '備註', value: function (x) {
-        var note = x.m.note || '';
+        var note = (x.m.note || '')
+          .replace(/[（(]?第[0-9一二三四五六七八九十]+輪[）)]?/g, '')
+          .replace(/\s+/g, ' ').trim();
         var badge = '';
-        if (x.round > 1 && note.indexOf('輪') < 0) {
+        if (x.round > 1) {
           badge = ' <span style="background:rgba(255,183,3,.35);border:1px solid #ffb703;border-radius:999px;padding:1px 8px;font-size:.85em;font-weight:700">' + roundLabel(x.round) + '</span>';
         }
         return esc(note || (badge ? '' : '—')) + badge;
