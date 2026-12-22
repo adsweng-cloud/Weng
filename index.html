@@ -1151,9 +1151,10 @@ function exportStatsExcel() {
       if (d) return d;
     }
     if (x.wins === y.wins) {
-      var xBeatY = headToHead[x.number + '|' + y.number] || 0;
-      var yBeatX = headToHead[y.number + '|' + x.number] || 0;
-      if (xBeatY !== yBeatX) return yBeatX - xBeatY;
+      if (x.h2hWins !== y.h2hWins) return y.h2hWins - x.h2hWins;
+      var xPlayed = x.h2hWins + x.h2hLosses, yPlayed = y.h2hWins + y.h2hLosses;
+      if (xPlayed !== yPlayed) return yPlayed - xPlayed;
+      if (x.h2hLosses !== y.h2hLosses) return x.h2hLosses - y.h2hLosses;
     }
     return rankCompare(x, y);
   });
@@ -1345,11 +1346,13 @@ function render() {
       if (ascendingKeys.indexOf(keys[i]) >= 0) d = -d;
       if (d) return d;
     }
-    // 勝場相同時比互打紀錄：互打贏較多場的人名次優先
+    // 勝場相同時比互打紀錄：互打勝場多者優先；勝場同為 0 時，
+    // 有互打紀錄（例如 0勝1敗）排在沒打過（0勝0敗）前面
     if (x.wins === y.wins) {
-      var xBeatY = headToHead[x.number + '|' + y.number] || 0;
-      var yBeatX = headToHead[y.number + '|' + x.number] || 0;
-      if (xBeatY !== yBeatX) return yBeatX - xBeatY;
+      if (x.h2hWins !== y.h2hWins) return y.h2hWins - x.h2hWins;
+      var xPlayed = x.h2hWins + x.h2hLosses, yPlayed = y.h2hWins + y.h2hLosses;
+      if (xPlayed !== yPlayed) return yPlayed - xPlayed;
+      if (x.h2hLosses !== y.h2hLosses) return x.h2hLosses - y.h2hLosses;
     }
     return rankCompare(x, y);
   }
