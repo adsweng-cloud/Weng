@@ -828,10 +828,24 @@ function addMatchesBatch() {
   var text = document.getElementById('batchMatches').value.trim();
   if (!text) { setMsg('batchMatchMsg', '請先貼上比賽結果，一行一場', false); return; }
   var byNumber = {}, byName = {};
-  state.players.forEach(function (pl) { byNumber[pl.number] = pl; byName[pl.name] = pl; });
-  function resolve(token) {
+  state.players.forEach(function (pl) {
+    byNumber[pl.number] = pl;
+    if (!byName[pl.name]) byName[pl.name] = [];
+    byName[pl.name].push(pl);
+  });
+  function resolve(token, lineNo, errors) {
+    var named = byName[token] || [];
+    if (byNumber[token] && named.length && named[0].number !== token) {
+      errors.push('第 ' + lineNo + ' 行「' + token + '」同時是選手號碼、也是另一位選手的姓名，請改用號碼');
+      return null;
+    }
     if (byNumber[token]) return token;
-    if (byName[token]) return byName[token].number;
+    if (named.length > 1) {
+      errors.push('第 ' + lineNo + ' 行有 ' + named.length + ' 位選手都叫「' + token + '」（號碼 '
+        + named.map(function (pl) { return pl.number; }).join('、') + '），請改用號碼');
+      return null;
+    }
+    if (named.length === 1) return named[0].number;
     return null;
   }
   var list = [], errors = [];
@@ -841,9 +855,11 @@ function addMatchesBatch() {
     var lineNo = idx + 1;
     var tokens = line.split(/[\s,，、\t]+/).filter(function (x) { return x; });
     if (tokens.length < 3) { errors.push('第 ' + lineNo + ' 行格式不對（要：A號碼 B號碼 比分）'); return; }
-    var a = resolve(tokens[0]), b = resolve(tokens[1]);
-    if (!a) { errors.push('第 ' + lineNo + ' 行找不到選手「' + tokens[0] + '」'); return; }
-    if (!b) { errors.push('第 ' + lineNo + ' 行找不到選手「' + tokens[1] + '」'); return; }
+    var before = errors.length;
+    var a = resolve(tokens[0], lineNo, errors), b = resolve(tokens[1], lineNo, errors);
+    if (!a && errors.length === before) errors.push('第 ' + lineNo + ' 行找不到選手「' + tokens[0] + '」');
+    if (!b && errors.length === before) errors.push('第 ' + lineNo + ' 行找不到選手「' + tokens[1] + '」');
+    if (!a || !b) return;
     if (a === b) { errors.push('第 ' + lineNo + ' 行兩位選手不能是同一人'); return; }
     var scores = [], noteParts = [];
     tokens.slice(2).forEach(function (t) {

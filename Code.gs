@@ -351,13 +351,22 @@ function addPlayers(list, compId) {
       var n = Number(p.number);
       if (isFinite(n)) maxNum = Math.max(maxNum, n);
     });
+    // 先保留名單裡明寫的號碼，自動編號時跳過，避免撞號整批失敗
+    list.forEach(function (item) {
+      var n = String((item && item.number) || '').trim();
+      if (n) {
+        if (existing[n]) throw new Error('號碼 ' + n + ' 已經存在，請檢查名單');
+        existing[n] = true;
+      }
+    });
     var prepared = list.map(function (item) {
       var number = String((item && item.number) || '').trim();
       var name = String((item && item.name) || '').trim();
       if (!name) throw new Error('有選手缺少姓名，請檢查名單');
-      if (!number) number = String(++maxNum);
-      if (existing[number]) throw new Error('號碼 ' + number + ' 已經存在，請檢查名單');
-      existing[number] = true;
+      if (!number) {
+        do { number = String(++maxNum); } while (existing[number]);
+        existing[number] = true;
+      }
       return [number, name, new Date(), compId];
     });
     var sheet = ensureSheets_().players;
