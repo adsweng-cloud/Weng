@@ -79,6 +79,11 @@
   td.name, th.name { text-align: left; }
   td.points { font-weight: bold; font-size: 17px; color: #ffd166; text-shadow: 0 0 10px rgba(255,209,102,.55); }
   .tablewrap { overflow-x: auto; }
+  .h2hCell { cursor: help; border-bottom: 1px dotted currentColor; }
+  #h2hTip { position: fixed; z-index: 9999; display: none; max-width: min(320px, 90vw);
+    background: rgba(20,28,64,.97); color: #fff; border: 1px solid rgba(246,196,83,.7);
+    border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.7;
+    white-space: pre-line; box-shadow: 0 8px 24px rgba(0,0,0,.45); pointer-events: none; }
   table.matchTable td { padding: 12px 8px; font-size: 15px; letter-spacing: .03em; }
   table.matchTable td.seqCell { font-weight: 800; color: #fff0c2; white-space: nowrap; }
   table.matchTable td.scoreCell { font-weight: 800; font-size: 17px; color: #ffffff; }
@@ -1063,15 +1068,23 @@ function computeStats() {
   });
   var list = Object.keys(map).map(function (k) {
     map[k].beaten = Object.keys(map[k].beatenSet).length;
-    map[k].headToHead = 0; map[k].h2hWins = 0; map[k].h2hLosses = 0;
+    map[k].headToHead = 0; map[k].h2hWins = 0; map[k].h2hLosses = 0; map[k].h2hDetail = [];
     return map[k];
   });
   state.matches.forEach(function (m) {
     if (m.counted === false || m.aSets === m.bSets) return;
     var A = map[m.aNumber], B = map[m.bNumber];
     if (!A || !B || A.wins !== B.wins) return;
-    if (m.aSets > m.bSets) { A.h2hWins++; B.h2hLosses++; }
-    else { B.h2hWins++; A.h2hLosses++; }
+    var seqText = m.seq ? '第' + m.seq + '場 ' : '';
+    if (m.aSets > m.bSets) {
+      A.h2hWins++; B.h2hLosses++;
+      A.h2hDetail.push(seqText + '勝 ' + B.number + ' ' + B.name + '（' + m.aSets + ':' + m.bSets + '）');
+      B.h2hDetail.push(seqText + '敗給 ' + A.number + ' ' + A.name + '（' + m.bSets + ':' + m.aSets + '）');
+    } else {
+      B.h2hWins++; A.h2hLosses++;
+      B.h2hDetail.push(seqText + '勝 ' + A.number + ' ' + A.name + '（' + m.bSets + ':' + m.aSets + '）');
+      A.h2hDetail.push(seqText + '敗給 ' + B.number + ' ' + B.name + '（' + m.aSets + ':' + m.bSets + '）');
+    }
   });
   list.forEach(function (st) { st.headToHead = st.h2hWins - st.h2hLosses; });
   return list;
@@ -1292,7 +1305,12 @@ function render() {
       } },
     { key: 'points', label: '積分', cls: 'points', value: function (st) { return st.points; } },
     { key: 'beaten', label: '擊敗積分', value: function (st) { return st.beaten; } },
-    { key: 'headToHead', label: '互打', value: function (st) { return (st.h2hWins + st.h2hLosses) ? st.h2hWins + '勝' + st.h2hLosses + '敗' : '—'; } },
+    { key: 'headToHead', label: '互打', value: function (st) {
+        if (!(st.h2hWins + st.h2hLosses)) return '—';
+        var tip = '互打紀錄（對同勝場選手）\n' + st.h2hDetail.join('\n');
+        return '<span class="h2hCell" tabindex="0" data-tip="' + esc(tip) + '">'
+          + st.h2hWins + '勝' + st.h2hLosses + '敗</span>';
+      } },
     { key: 'played', label: '出賽', value: function (st) { return st.played; } },
     { key: 'wins', label: '勝', value: function (st) { return st.wins; } },
     { key: 'losses', label: '敗', value: function (st) { return st.losses; } },
@@ -1480,6 +1498,38 @@ function loadData() {
     .withFailureHandler(function (err) { dataLoaded = false; alert('載入失敗：' + (err.message || err)); })
     .getData(savedComp);
 }
+// 互打浮動視窗：滑鼠移上去（或手機點一下）顯示互打紀錄
+(function () {
+  var tip = document.createElement('div');
+  tip.id = 'h2hTip';
+  document.body.appendChild(tip);
+  function show(el) {
+    tip.textContent = el.getAttribute('data-tip') || '';
+    tip.style.display = 'block';
+    var r = el.getBoundingClientRect();
+    var x = Math.min(r.left, window.innerWidth - tip.offsetWidth - 12);
+    var y = r.bottom + 8;
+    if (y + tip.offsetHeight > window.innerHeight - 8) y = r.top - tip.offsetHeight - 8;
+    tip.style.left = Math.max(8, x) + 'px';
+    tip.style.top = Math.max(8, y) + 'px';
+  }
+  function hide() { tip.style.display = 'none'; }
+  document.addEventListener('mouseover', function (e) {
+    var el = e.target.closest ? e.target.closest('.h2hCell') : null;
+    if (el) show(el);
+  });
+  document.addEventListener('mouseout', function (e) {
+    if (e.target.closest && e.target.closest('.h2hCell')) hide();
+  });
+  document.addEventListener('focusin', function (e) {
+    if (e.target.classList && e.target.classList.contains('h2hCell')) show(e.target);
+  });
+  document.addEventListener('focusout', hide);
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('.h2hCell') : null;
+    if (el) show(el); else hide();
+  });
+})();
 lockCheck();
 </script>
 </body>
