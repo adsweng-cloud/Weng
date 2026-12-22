@@ -318,6 +318,7 @@
         <select id="leftColumn" onchange="render()">
           <option value="points">積分</option>
           <option value="beaten">擊敗積分</option>
+          <option value="headToHead">互打</option>
           <option value="played">出賽</option>
           <option value="wins">勝</option>
           <option value="losses">敗</option>
@@ -335,6 +336,7 @@
           <option value="">（不選）</option>
           <option value="points">積分</option>
           <option value="beaten">擊敗積分</option>
+          <option value="headToHead">互打</option>
           <option value="played">出賽</option>
           <option value="wins">勝</option>
           <option value="losses">敗</option>
@@ -352,6 +354,7 @@
           <option value="">（不選）</option>
           <option value="points">積分</option>
           <option value="beaten">擊敗積分</option>
+          <option value="headToHead">互打</option>
           <option value="played">出賽</option>
           <option value="wins">勝</option>
           <option value="losses">敗</option>
@@ -373,7 +376,7 @@
         <tbody id="statsBody"></tbody>
       </table>
     </div>
-    <div class="hint">名次依序照「靠左欄位 → 次靠左欄位 → 次次靠左欄位」排列；都相同且勝場一樣時，先比兩人互打紀錄（互打贏較多場者優先），再比積分、勝場、局差、淨分。擊敗積分＝打贏過的不同對手數。</div>
+    <div class="hint">名次依序照「靠左欄位 → 次靠左欄位 → 次次靠左欄位」排列；都相同且勝場一樣時，先比兩人互打紀錄（互打贏較多場者優先），再比積分、勝場、局差、淨分。擊敗積分＝打贏過的不同對手數；互打＝對同勝場選手的互打勝敗。</div>
 
     <h2 style="margin-top:18px">積分規則</h2>
     <div class="row settingsRow">
@@ -1058,10 +1061,20 @@ function computeStats() {
     if (m.aSets > m.bSets) { A.wins++; B.losses++; A.beatenSet[m.bNumber] = true; }
     else if (m.bSets > m.aSets) { B.wins++; A.losses++; B.beatenSet[m.aNumber] = true; }
   });
-  return Object.keys(map).map(function (k) {
+  var list = Object.keys(map).map(function (k) {
     map[k].beaten = Object.keys(map[k].beatenSet).length;
+    map[k].headToHead = 0; map[k].h2hWins = 0; map[k].h2hLosses = 0;
     return map[k];
   });
+  state.matches.forEach(function (m) {
+    if (m.counted === false || m.aSets === m.bSets) return;
+    var A = map[m.aNumber], B = map[m.bNumber];
+    if (!A || !B || A.wins !== B.wins) return;
+    if (m.aSets > m.bSets) { A.h2hWins++; B.h2hLosses++; }
+    else { B.h2hWins++; A.h2hLosses++; }
+  });
+  list.forEach(function (st) { st.headToHead = st.h2hWins - st.h2hLosses; });
+  return list;
 }
 
 function rankCompare(x, y) {
@@ -1148,9 +1161,9 @@ function exportStatsExcel() {
     .concat(all.filter(function (st) { return !st.counted; }));
   var rankCounter = 0;
   downloadExcel('積分排名.xls',
-    ['名次', '選手號碼', '姓名', '積分', '擊敗積分', '出賽', '勝', '敗', '勝率', '勝局', '敗局', '局差', '得分', '失分', '淨分', '列入計算'],
+    ['名次', '選手號碼', '姓名', '積分', '擊敗積分', '互打', '出賽', '勝', '敗', '勝率', '勝局', '敗局', '局差', '得分', '失分', '淨分', '列入計算'],
     ranked.map(function (st) {
-      return [st.counted ? ++rankCounter : '—', st.number, st.name, st.points, st.beaten,
+      return [st.counted ? ++rankCounter : '—', st.number, st.name, st.points, st.beaten, (st.h2hWins + st.h2hLosses) ? st.h2hWins + '勝' + st.h2hLosses + '敗' : '—',
         st.played, st.wins, st.losses,
         st.played ? Math.round(st.wins / st.played * 100) + '%' : '—',
         st.setsWon, st.setsLost, st.setsWon - st.setsLost, st.scored, st.conceded,
@@ -1278,6 +1291,7 @@ function render() {
       } },
     { key: 'points', label: '積分', cls: 'points', value: function (st) { return st.points; } },
     { key: 'beaten', label: '擊敗積分', value: function (st) { return st.beaten; } },
+    { key: 'headToHead', label: '互打', value: function (st) { return (st.h2hWins + st.h2hLosses) ? st.h2hWins + '勝' + st.h2hLosses + '敗' : '—'; } },
     { key: 'played', label: '出賽', value: function (st) { return st.played; } },
     { key: 'wins', label: '勝', value: function (st) { return st.wins; } },
     { key: 'losses', label: '敗', value: function (st) { return st.losses; } },
