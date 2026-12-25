@@ -1161,7 +1161,7 @@ function exportStatsExcel() {
     if (x.wins === y.wins) {
       if (x.h2hWins !== y.h2hWins) return y.h2hWins - x.h2hWins;
       var xPlayed = x.h2hWins + x.h2hLosses, yPlayed = y.h2hWins + y.h2hLosses;
-      if (xPlayed !== yPlayed) return yPlayed - xPlayed;
+      if ((xPlayed === 0) !== (yPlayed === 0)) return xPlayed === 0 ? 1 : -1;
       if (x.h2hLosses !== y.h2hLosses) return x.h2hLosses - y.h2hLosses;
     }
     for (var i = 0; i < keys.length; i++) {
@@ -1379,7 +1379,7 @@ function render() {
     if (x.wins !== y.wins) return 0;
     if (x.h2hWins !== y.h2hWins) return y.h2hWins - x.h2hWins;
     var xPlayed = x.h2hWins + x.h2hLosses, yPlayed = y.h2hWins + y.h2hLosses;
-    if (xPlayed !== yPlayed) return yPlayed - xPlayed;
+    if ((xPlayed === 0) !== (yPlayed === 0)) return xPlayed === 0 ? 1 : -1;
     if (x.h2hLosses !== y.h2hLosses) return x.h2hLosses - y.h2hLosses;
     return 0;
   }
