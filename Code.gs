@@ -57,6 +57,7 @@ function doPost(e) {
       addPlayer: function () { return addPlayer(args[0], args[1], args[2]); },
       addPlayers: function () { return addPlayers(args[0], args[1]); },
       deletePlayer: function () { return deletePlayer(args[0], args[1]); },
+      renamePlayer: function () { return renamePlayer(args[0], args[1], args[2]); },
       addMatch: function () { return addMatch(args[0], args[1], args[2], args[3], args[4], args[5]); },
       addMatches: function () { return addMatches(args[0], args[1]); },
       deleteMatch: function () { return deleteMatch(args[0], args[1]); },
@@ -395,6 +396,41 @@ function deletePlayer(number, compId) {
     for (var r = values.length - 1; r >= 1; r--) {
       var rowComp = String(values[r][3] || '').trim() || DEFAULT_COMPETITION.id;
       if (String(values[r][0]).trim() === number && rowComp === compId) sheet.deleteRow(r + 1);
+    }
+    return getData(compId);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 更正選手姓名：名單與比賽紀錄裡的姓名一起更新 */
+function renamePlayer(number, newName, compId) {
+  compId = resolveComp_(compId);
+  number = String(number || '').trim();
+  newName = String(newName || '').trim();
+  if (!number) throw new Error('請輸入選手號碼');
+  if (!newName) throw new Error('姓名不能空白');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sheets = ensureSheets_();
+    var pValues = sheets.players.getDataRange().getValues();
+    var found = false;
+    for (var r = 1; r < pValues.length; r++) {
+      var rowComp = String(pValues[r][3] || '').trim() || DEFAULT_COMPETITION.id;
+      if (String(pValues[r][0]).trim() === number && rowComp === compId) {
+        sheets.players.getRange(r + 1, 2).setValue(newName);
+        found = true;
+      }
+    }
+    if (!found) throw new Error('找不到選手號碼 ' + number);
+    var mValues = sheets.matches.getDataRange().getValues();
+    for (var i = 1; i < mValues.length; i++) {
+      var mComp = String(mValues[i][15] || '').trim() || DEFAULT_COMPETITION.id;
+      if (mComp !== compId) continue;
+      if (String(mValues[i][2]).trim() === number) sheets.matches.getRange(i + 1, 4).setValue(newName);
+      if (String(mValues[i][4]).trim() === number) sheets.matches.getRange(i + 1, 6).setValue(newName);
+      if (String(mValues[i][8]).trim() === number) sheets.matches.getRange(i + 1, 10).setValue(newName);
     }
     return getData(compId);
   } finally {

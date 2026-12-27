@@ -498,6 +498,19 @@
       data.players.sort(function (x, y) { return x.number.localeCompare(y.number, 'zh-Hant', { numeric: true }); });
       save(data); return data;
     },
+    renamePlayer: function (number, newName) {
+      var data = load();
+      var pl = data.players.filter(function (x) { return x.number === number; })[0];
+      if (!pl) throw new Error('找不到選手號碼 ' + number);
+      if (!String(newName || '').trim()) throw new Error('姓名不能空白');
+      pl.name = String(newName).trim();
+      data.matches.forEach(function (m) {
+        if (m.aNumber === number) m.aName = pl.name;
+        if (m.bNumber === number) m.bName = pl.name;
+        if (m.winnerNumber === number) m.winnerName = pl.name;
+      });
+      save(data); return data;
+    },
     deletePlayer: function (number) {
       var data = load();
       if (data.matches.some(function (m) { return m.aNumber === number || m.bNumber === number; }))
@@ -772,7 +785,7 @@ function setMode(m) {
 
 function callServer(fnName, args, msgId, okText, btnId, onSuccess) {
   if (isViewer() && fnName !== 'getData') { alert('查閱密碼只能觀看，不能輸入或更動資料'); return; }
-  var scoped = ['addPlayer','addPlayers','deletePlayer','addMatch','addMatches','deleteMatch','saveSettings','setMatchCounted','setPlayerCounted'];
+  var scoped = ['addPlayer','addPlayers','deletePlayer','renamePlayer','addMatch','addMatches','deleteMatch','saveSettings','setMatchCounted','setPlayerCounted'];
   if (scoped.indexOf(fnName) >= 0) args = args.concat([state.currentCompetition || '']);
   var btn = btnId ? document.getElementById(btnId) : null;
   if (btn) btn.disabled = true;
@@ -1029,6 +1042,16 @@ function toggleMatchCounted(id, counted) {
 
 function togglePlayerCounted(number, counted) {
   callServer('setPlayerCounted', [number, counted], null, '', null);
+}
+
+function renamePlayer(number) {
+  var p = state.players.filter(function (x) { return x.number === number; })[0];
+  var name = prompt('更正選手 ' + number + ' 的姓名', p ? p.name : '');
+  if (name === null) return;
+  name = name.trim();
+  if (!name) { alert('姓名不能空白'); return; }
+  if (p && name === p.name) return;
+  callServer('renamePlayer', [number, name], 'playerMsg', '已更正為 ' + name, null);
 }
 
 function deletePlayer(number) {
@@ -1301,9 +1324,23 @@ function render() {
 
   var grid = document.getElementById('playerGrid');
   if (grid) {
+    var playedPairs = {};
+    state.matches.forEach(function (m) {
+      playedPairs[m.aNumber + '|' + m.bNumber] = true;
+      playedPairs[m.bNumber + '|' + m.aNumber] = true;
+    });
     grid.innerHTML = state.players.length
       ? state.players.map(function (pl) {
-          return '<span class="playerTag"><span class="pnum">' + esc(pl.number) + '</span>' + esc(pl.name) + '</span>';
+          var notYet = state.players.filter(function (other) {
+            return other.number !== pl.number && !playedPairs[pl.number + '|' + other.number];
+          });
+          var tip = notYet.length
+            ? '還沒互打（' + notYet.length + ' 人）\n' + notYet.map(function (o) { return o.number + ' ' + o.name; }).join('\n')
+            : '已經和所有選手都互打過了';
+          return '<span class="playerTag"><span class="pnum">' + esc(pl.number) + '</span>' + esc(pl.name)
+            + '<br><span class="h2hCell" tabindex="0" data-tip="' + esc(tip) + '" style="font-size:.85em">未互打 ' + notYet.length + ' 人</span>'
+            + (isViewer() ? '' : ' <button style="padding:1px 8px;font-size:.8em" onclick="renamePlayer(\'' + esc(pl.number) + '\')">改名</button>')
+            + '</span>';
         }).join('')
       : '<div class="empty">還沒有選手</div>';
   }
