@@ -1339,7 +1339,7 @@ function render() {
             : '已經和所有選手都互打過了';
           return '<span class="playerTag"><span class="pnum">' + esc(pl.number) + '</span>' + esc(pl.name)
             + '<br><span class="h2hCell" tabindex="0" data-tip="' + esc(tip) + '" style="font-size:.85em">未互打 ' + notYet.length + ' 人</span>'
-            + (isViewer() ? '' : ' <button style="padding:1px 8px;font-size:.8em" onclick="renamePlayer(\'' + esc(pl.number) + '\')">改名</button>')
+            + (isViewer() ? '' : '<br><button style="padding:1px 8px;font-size:.8em;margin-top:2px" onclick="renamePlayer(\'' + esc(pl.number) + '\')">改名</button>')
             + '</span>';
         }).join('')
       : '<div class="empty">還沒有選手</div>';
