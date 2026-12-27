@@ -1143,6 +1143,7 @@ function exportStatsExcel() {
   var ascendingKeys = ['losses', 'setsLost', 'conceded'];
   function sortValue(st, key) {
     switch (key) {
+      case 'headToHead': return (st.h2hWins + st.h2hLosses) ? st.h2hWins * 1000 - st.h2hLosses : -1000000;
       case 'winRate': return st.played ? st.wins / st.played : 0;
       case 'setDiff': return st.setsWon - st.setsLost;
       case 'net': return st.scored - st.conceded;
@@ -1359,6 +1360,7 @@ function render() {
 
   function sortValue(st, key) {
     switch (key) {
+      case 'headToHead': return (st.h2hWins + st.h2hLosses) ? st.h2hWins * 1000 - st.h2hLosses : -1000000;
       case 'winRate': return st.played ? st.wins / st.played : 0;
       case 'setDiff': return st.setsWon - st.setsLost;
       case 'net': return st.scored - st.conceded;
